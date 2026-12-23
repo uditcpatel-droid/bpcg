@@ -1,0 +1,101 @@
+# ---------------------------------------------------------------------------
+# Render Blueprint for BPCG Cricket Ground (backend only)
+# Frontend is deployed separately on Vercel (Root Directory: `frontend`).
+# Deploy from Render Dashboard -> New -> Blueprint -> connect this repo.
+# Set FRONTEND_URL and NEXT_PUBLIC_SITE_URL to your live Vercel URL.
+# ---------------------------------------------------------------------------
+
+services:
+  - type: web
+    name: bpcg-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Set to the deployed Vercel frontend URL (e.g. https://bpcg.vercel.app)
+      - key: FRONTEND_URL
+        sync: false
+      # Optional comma-separated list of additional allowed origins
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Keep "Lax" when Vercel frontend proxies /api/* (default). Use "None" only if calling backend directly from browser.
+      - key: COOKIE_SAMESITE
+        value: Lax
+      # Database (TiDB Cloud / MySQL - recommended)
+      - key: TIDB_HOST
+        sync: false
+      - key: TIDB_PORT
+        value: "4000"
+      - key: TIDB_USER
+        sync: false
+      - key: TIDB_PASSWORD
+        sync: false
+      - key: TIDB_DATABASE
+        value: test
+      - key: TIDB_SSL
+        value: "true"
+      - key: TIDB_SSL_REJECT_UNAUTHORIZED
+        value: "true"
+      - key: TIDB_POOL_SIZE
+        value: "5"
+      # Optional single connection URL (overrides TIDB_* if set)
+      - key: DATABASE_URL
+        sync: false
+      # Optional legacy fallback (MongoDB)
+      - key: MONGODB_URI
+        sync: false
+      # Security
+      - key: APP_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: ADMIN_OTP_REQUIRED
+        value: "false"
+      - key: ADMIN_SESSION_HOURS
+        value: "8"
+      - key: CRON_SECRET
+        generateValue: true
+      # Public URL used in receipts & notification links
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      # Razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Optional owner / customer notifications
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_MESSAGES_SERVICE_SID
+        sync: false
+      - key: OWNER_WEBHOOK_URL
+        sync: false
+
+# Note on scheduled daily summaries (/api/cron/daily-summary):
+# Render Cron Jobs require a paid plan. On the free tier, point a free external cron
+# (e.g. cron-job.org) at:
+#   GET https://<your-backend>.onrender.com/api/cron/daily-summary
+# with header:
+#   Authorization: Bearer <CRON_SECRET>

@@ -1,0 +1,31 @@
+{
+  "name": "bpcg-cricket-ground",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build": "npm run build:backend && npm run build:frontend",
+    "seed": "npm --prefix backend run seed",
+    "db:check": "npm --prefix backend run db:check",
+    "check:backend": "npm --prefix backend run check",
+    "check:frontend": "npm --prefix frontend run check",
+    "check": "npm run check:backend && npm run check:frontend",
+    "smoke": "npm --prefix backend run smoke"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.3.4",
+    "bcryptjs": "^3.0.3",
+    "fflate": "^0.8.3",
+    "mongoose": "^9.11.4",
+    "mysql2": "^3.27.0",
+    "next": "^16.4.4",
+    "postcss": "^8.5.32",
+    "razorpay": "^2.9.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.4"
+  }
+}
