@@ -1,6 +1,6 @@
 const defaultBackendUrl =
   process.env.NODE_ENV === 'production' || process.env.VERCEL
-    ? 'https://bpcgahmedabad.com'
+    ? 'https://bpcg.onrender.com'
     : 'http://localhost:4000'
 
 const backendUrl = (process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || defaultBackendUrl).replace(
