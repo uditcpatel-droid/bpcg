@@ -1,7 +1,7 @@
 /** Small fetch helper for the admin panel: JSON in, JSON out, one error shape, 401 signalling. */
 export class AdminUnauthenticated extends Error {
-  constructor() {
-    super('Admin login required')
+  constructor(message = 'Admin login required') {
+    super(message || 'Admin login required')
     this.name = 'AdminUnauthenticated'
     this.status = 401
   }
@@ -21,7 +21,7 @@ export async function adminFetch(url, options = {}) {
   } catch {
     /* non json */
   }
-  if (res.status === 401) throw new AdminUnauthenticated()
+  if (res.status === 401) throw new AdminUnauthenticated(data.error)
   if (!res.ok || data.ok === false) {
     const error = new Error(data.error || `Request failed (${res.status})`)
     error.status = res.status

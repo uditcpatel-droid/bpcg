@@ -70,8 +70,13 @@ export function clearCookie(name, path = '/') {
   return `${name}=; Path=${path}; Max-Age=0; ${cookieAttributes()}`
 }
 
+function readAdminHash() {
+  const raw = String(process.env.ADMIN_PASSWORD_HASH ?? '').trim()
+  return raw ? raw.replace(/^['"]|['"]$/g, '') : ''
+}
+
 export async function checkAdminPassword(password) {
-  const hash = process.env.ADMIN_PASSWORD_HASH
+  const hash = readAdminHash()
   const plain = process.env.ADMIN_PASSWORD
   if (!hash && !plain) {
     // Fail closed: without a configured password the admin area is unreachable.
@@ -85,7 +90,7 @@ export async function checkAdminPassword(password) {
 }
 
 export function adminPasswordIsConfigured() {
-  return Boolean(process.env.ADMIN_PASSWORD_HASH || process.env.ADMIN_PASSWORD)
+  return Boolean(readAdminHash() || process.env.ADMIN_PASSWORD)
 }
 
 /* ---------------------------------- captcha --------------------------------- */
