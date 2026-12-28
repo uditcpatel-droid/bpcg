@@ -10,6 +10,7 @@ import {
   toMinutes,
   todayIST,
   addDays,
+  windowSegments,
 } from './time.js'
 import { getSettings, getPricing, getSpecialRates, occupiedRanges, listBlocked } from './repo.js'
 import { GROUND_LABELS } from './defaults.js'
@@ -61,7 +62,7 @@ export function dueNowFor(total, settings) {
  * The single source of truth for money. Always called on the server; the browser
  * never sends a price.
  */
-export async function computeQuote({ ground, date, session, startTime, hours }) {
+export async function computeQuote({ ground, date, session, startTime, hours, allowPast = false }) {
   const errors = []
   if (!GROUND_LABELS[ground]) errors.push('Unknown ground')
   if (!['morning', 'night'].includes(session)) errors.push('Unknown session')
@@ -79,24 +80,27 @@ export async function computeQuote({ ground, date, session, startTime, hours }) 
   const blockHours = Number(groundPricing.blockHours || settings.morningBlockHours || 3)
   const requestedHours = Number(hours) || (session === 'morning' ? blockHours : 1)
   const window = session === 'morning' ? settings.morningWindow : settings.nightWindow
+  const segments = windowSegments(window)
   const startM = toMinutes(startTime ?? window.start)
   const effectiveHours = session === 'morning' ? requestedHours : Math.min(requestedHours, 24)
   const endM = startM + effectiveHours * 60
-  const endTime = fromMinutes(Math.min(endM, toMinutes(window.end)))
+  const matchingSeg = segments.find((seg) => startM >= seg.start && startM < seg.end)
+  const endTime = fromMinutes(Math.min(endM, matchingSeg ? matchingSeg.end : Math.min(endM, 1440)))
 
-  if (startM < toMinutes(window.start)) {
-    errors.push(`Session starts at ${window.start} for this slot type`)
-  }
-  if (endM > toMinutes(window.end)) {
+  if (!matchingSeg) {
+    errors.push(`Start time is outside the ${session} window (${window.start}–${window.end})`)
+  } else if (endM > matchingSeg.end) {
     errors.push(`This slot runs past the ${session} window (${window.start}–${window.end})`)
   }
-  if (date < todayIST()) errors.push('Past dates cannot be booked')
-  if (date > addDays(todayIST(), Number(settings.maxAdvanceDays || 60))) {
-    errors.push('Date is beyond the allowed advance booking window')
-  }
-  const now = istParts()
-  if (date === now.date && toMinutes(window.start) <= toMinutes(now.time)) {
-    if (startM <= toMinutes(now.time)) errors.push('This slot has already started')
+  if (!allowPast) {
+    if (date < todayIST()) errors.push('Past dates cannot be booked')
+    if (date > addDays(todayIST(), Number(settings.maxAdvanceDays || 60))) {
+      errors.push('Date is beyond the allowed advance booking window')
+    }
+    const now = istParts()
+    if (date === now.date && startM <= toMinutes(now.time)) {
+      errors.push('This slot has already started')
+    }
   }
   if (errors.length) return { ok: false, errors }
 
@@ -167,11 +171,15 @@ export async function getAvailability({ ground, date, slotToken }) {
   for (const slot of baseSlots) {
     const rate = resolveRates({ pricing, special, ground, date, session: slot.session })
     const window = slot.session === 'morning' ? settings.morningWindow : settings.nightWindow
+    const segments = windowSegments(window)
+    const slotStartM = toMinutes(slot.startTime)
+    const seg = segments.find((s) => slotStartM >= s.start && slotStartM < s.end)
+    const segEnd = seg ? seg.end : 1440
     const durations = Array.from({ length: slot.maxHours }, (_, i) => i + 1)
 
     for (const hours of durations) {
       const endTime = fromMinutes(toMinutes(slot.startTime) + hours * 60)
-      if (toMinutes(endTime) > toMinutes(window.end)) continue
+      if (toMinutes(endTime) > segEnd) continue
       const clash = taken.find(
         (t) => overlaps(slot.startTime, endTime, t.startTime, t.endTime) && t.slotToken !== slotToken,
       )

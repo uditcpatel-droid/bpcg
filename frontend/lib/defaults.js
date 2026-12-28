@@ -34,7 +34,7 @@ export const DEFAULT_SETTINGS = {
     { key: 'small', label: 'Small Ground', size: '52m', note: 'Perfect for practice & mini matches' },
   ],
   morningWindow: { start: '06:00', end: '18:00' },
-  nightWindow: { start: '18:00', end: '24:00' },
+  nightWindow: { start: '18:00', end: '06:00' },
   morningBlockHours: 3,
   maxAdvanceDays: 60,
   slotLockMinutes: 10,

@@ -60,7 +60,7 @@ export default function SlotList({ availability, loading, selected, onSelect, se
       <h2 className="text-[1.25rem] font-bold tracking-[-0.015em] text-slate-950">{t('book.pickSlot')}</h2>
       <p className="mt-1 text-[13.5px] leading-relaxed text-slate-500">{t('book.pickHint')}</p>
 
-      <div className="mt-5 inline-flex max-w-full rounded-full border border-line bg-paper p-1">
+      <div className="mt-5 flex w-full rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-auto">
         {['morning', 'night'].map((key) => {
           const on = session === key
           return (
@@ -68,7 +68,7 @@ export default function SlotList({ availability, loading, selected, onSelect, se
               key={key}
               type="button"
               onClick={() => onSession?.(key)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold leading-none transition ${
+              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold leading-none transition sm:flex-none sm:py-2 ${
                 on ? 'bg-brand-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -86,35 +86,55 @@ export default function SlotList({ availability, loading, selected, onSelect, se
         </p>
       ) : null}
 
-      {!loading && groups.length ? (
+      {!loading && groups.length ? (() => {
+        const earlyNight = session === 'night' ? groups.filter((g) => g.startTime < '12:00') : []
+        const eveningNight = session === 'night' ? groups.filter((g) => g.startTime >= '12:00') : []
+        const hasSplitNight = earlyNight.length > 0 && eveningNight.length > 0
+        const sections = hasSplitNight
+          ? [
+              { label: 'Late night (12 AM – 6 AM)', items: earlyNight },
+              { label: 'Evening / Night (6 PM – 12 AM)', items: eveningNight },
+            ]
+          : [{ label: null, items: groups }]
+
+        return (
         <div className="mt-6">
           <p className="eyebrow">
             {t('book.startTime')}
             {rateNote ? <span className="ml-1.5 text-slate-700">· {rateNote}</span> : null}
           </p>
-          <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-            {groups.map((group) => {
-              const picked = active?.startTime === group.startTime
-              const disabled = !group.anyAvailable
-              return (
-                <button
-                  key={group.key}
-                  type="button"
-                  disabled={disabled}
-                  title={disabled ? reasonLabel(group, t) : clock(group.startTime)}
-                  onClick={() => chooseStart(group)}
-                  className={`min-h-[46px] rounded-xl border px-2.5 py-2.5 text-[13.5px] font-semibold tabular transition ${
-                    picked
-                      ? 'border-brand-900 bg-brand-800 text-white shadow-xs'
-                      : disabled
-                        ? 'cursor-not-allowed border-line bg-slate-100/70 text-slate-400 line-through'
-                        : 'border-line-strong bg-white text-slate-800 hover:border-brand-600 hover:bg-brand-50/40'
-                  }`}
-                >
-                  {clock(group.startTime)}
-                </button>
-              )
-            })}
+          <div className="mt-3 space-y-4">
+            {sections.map((section, idx) => (
+              <div key={section.label || idx}>
+                {section.label ? (
+                  <p className="mb-2 text-[11.5px] font-semibold text-slate-500">{section.label}</p>
+                ) : null}
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5">
+                  {section.items.map((group) => {
+                    const picked = active?.startTime === group.startTime
+                    const disabled = !group.anyAvailable
+                    return (
+                      <button
+                        key={group.key}
+                        type="button"
+                        disabled={disabled}
+                        title={disabled ? reasonLabel(group, t) : clock(group.startTime)}
+                        onClick={() => chooseStart(group)}
+                        className={`min-h-[46px] rounded-xl border px-2 py-2.5 text-[13px] font-semibold tabular transition sm:px-2.5 sm:text-[13.5px] ${
+                          picked
+                            ? 'border-brand-900 bg-brand-800 text-white shadow-xs'
+                            : disabled
+                              ? 'cursor-not-allowed border-line bg-slate-100/70 text-slate-400 line-through'
+                              : 'border-line-strong bg-white text-slate-800 hover:border-brand-600 hover:bg-brand-50/40'
+                        }`}
+                      >
+                        {clock(group.startTime)}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
           {!active ? (
@@ -211,7 +231,8 @@ export default function SlotList({ availability, loading, selected, onSelect, se
             </div>
           )}
         </div>
-      ) : null}
+        )
+      })() : null}
     </div>
   )
 }

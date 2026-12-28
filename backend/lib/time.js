@@ -68,7 +68,7 @@ export function fromMinutes(total) {
 /** "06:30" -> "6:30 AM" */
 export function prettyTime(hhmm) {
   const mins = toMinutes(hhmm)
-  const h24 = Math.floor(mins / 60)
+  const h24 = Math.floor(mins / 60) % 24
   const m = mins % 60
   const suffix = h24 >= 12 ? 'PM' : 'AM'
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12
@@ -112,34 +112,61 @@ export function rupees(amount) {
 }
 
 /**
+ * Converts a session window ({ start, end }) into same-day [startMin, endMin] segments.
+ * Supports normal windows (06:00–18:00), full-day (00:00–24:00), and overnight
+ * wrap-around windows (e.g. 18:00–06:00 -> [00:00–06:00, 18:00–24:00]).
+ */
+export function windowSegments(window) {
+  const start = Math.max(0, Math.min(1440, toMinutes(window?.start ?? '00:00')))
+  const end = Math.max(0, Math.min(1440, toMinutes(window?.end ?? '24:00')))
+  if (start === end) return [{ start: 0, end: 1440 }]
+  if (end > start) return [{ start, end }]
+  const segs = []
+  if (end > 0) segs.push({ start: 0, end })
+  if (start < 1440) segs.push({ start, end: 1440 })
+  return segs
+}
+
+/** Merges morning + night windows and returns total open hours per day (0–24). */
+export function windowCoverageHours(morningWindow, nightWindow) {
+  const segs = [...windowSegments(morningWindow), ...windowSegments(nightWindow)].sort(
+    (a, b) => a.start - b.start,
+  )
+  const merged = []
+  for (const seg of segs) {
+    const last = merged[merged.length - 1]
+    if (last && seg.start <= last.end) last.end = Math.max(last.end, seg.end)
+    else merged.push({ ...seg })
+  }
+  const minutes = merged.reduce((sum, s) => sum + Math.max(0, s.end - s.start), 0)
+  return Number((minutes / 60).toFixed(1))
+}
+
+export function isFull24Hours(morningWindow, nightWindow) {
+  return windowCoverageHours(morningWindow, nightWindow) >= 24
+}
+
+/**
  * Builds the bookable hourly start slots for one ground on one date.
- * Both morning and night allow picking 1..maxHours inside their respective windows.
+ * Both morning and night allow picking 1..maxHours inside each same-day segment.
  */
 export function buildSlots({ settings, date, groundPricing }) {
   const slots = []
-  const morningStart = toMinutes(settings.morningWindow.start)
-  const morningEnd = toMinutes(settings.morningWindow.end)
-  for (let start = morningStart; start < morningEnd; start += 60) {
-    slots.push({
-      id: `morning-${fromMinutes(start)}`,
-      session: 'morning',
-      startTime: fromMinutes(start),
-      endTime: fromMinutes(Math.min(start + 60, morningEnd)),
-      hours: 1,
-      maxHours: Math.floor((morningEnd - start) / 60),
-    })
-  }
-  const nightStart = toMinutes(settings.nightWindow.start)
-  const nightEnd = toMinutes(settings.nightWindow.end)
-  for (let start = nightStart; start < nightEnd; start += 60) {
-    slots.push({
-      id: `night-${fromMinutes(start)}`,
-      session: 'night',
-      startTime: fromMinutes(start),
-      endTime: fromMinutes(Math.min(start + 60, nightEnd)),
-      hours: 1,
-      maxHours: Math.floor((nightEnd - start) / 60),
-    })
+  for (const session of ['morning', 'night']) {
+    const window = session === 'morning' ? settings.morningWindow : settings.nightWindow
+    const segments = windowSegments(window)
+    for (const seg of segments) {
+      for (let start = seg.start; start < seg.end; start += 60) {
+        slots.push({
+          id: `${session}-${fromMinutes(start)}`,
+          session,
+          startTime: fromMinutes(start),
+          endTime: fromMinutes(Math.min(start + 60, seg.end)),
+          hours: 1,
+          maxHours: Math.floor((seg.end - start) / 60),
+        })
+      }
+    }
   }
   return slots
 }

@@ -83,7 +83,7 @@ export default function AdminCalendar() {
           {data.grounds.map((ground) => (
             <div key={ground.key}>
               <h3 className="mb-2 text-[14px] font-bold text-brand-900">{ground.label}</h3>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {data.days.map((day) => {
                   const info = day.grounds[ground.key]
                   const isToday = day.date === data.today
@@ -93,7 +93,7 @@ export default function AdminCalendar() {
                       key={day.date}
                       type="button"
                       onClick={() => setSelected(day.date)}
-                      className={`min-h-[82px] rounded-xl border p-2 text-left transition ${
+                      className={`min-h-[54px] rounded-lg border p-1 text-left transition sm:min-h-[82px] sm:rounded-xl sm:p-2 ${
                         isSelected
                           ? 'border-brand-800 bg-brand-50 ring-1 ring-brand-800'
                           : isToday
@@ -101,8 +101,18 @@ export default function AdminCalendar() {
                             : 'border-line bg-white hover:border-brand-300'
                       }`}
                     >
-                      <span className="block text-[12px] font-bold text-slate-800 tabular">{Number(day.date.slice(8))}</span>
-                      <span className="mt-1 block space-y-0.5">
+                      <span className="block text-[11.5px] font-bold text-slate-800 tabular sm:text-[12px]">{Number(day.date.slice(8))}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1 sm:hidden">
+                        {info.booked.length > 0 ? (
+                          <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-700 px-1 text-[9.5px] font-bold text-white tabular">
+                            {info.booked.length}
+                          </span>
+                        ) : null}
+                        {info.blocked.length > 0 ? (
+                          <span className="inline-block h-2 w-2 rounded-full bg-rose-500" />
+                        ) : null}
+                      </span>
+                      <span className="mt-1 hidden space-y-0.5 sm:block">
                         {info.booked.slice(0, 2).map((row) => (
                           <span
                             key={row.bookingCode}
@@ -120,7 +130,7 @@ export default function AdminCalendar() {
                           </span>
                         ) : null}
                       </span>
-                      <span className="mt-1 block text-[10.5px] font-bold tabular text-brand-800">{INR(info.revenue)}</span>
+                      <span className="mt-1 hidden text-[10.5px] font-bold tabular text-brand-800 sm:block">{INR(info.revenue)}</span>
                     </button>
                   )
                 })}

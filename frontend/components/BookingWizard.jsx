@@ -16,13 +16,13 @@ const STEPS = ['book.step1', 'book.step2', 'book.step3', 'book.step4']
 function Stepper({ step, onJump }) {
   const { t } = useApp()
   return (
-    <ol className="flex items-start gap-2">
+    <ol className="flex items-start gap-1.5 sm:gap-2">
       {STEPS.map((key, i) => {
         const index = i + 1
         const active = step === index
         const done = step > index
         return (
-          <li key={key} className="flex flex-1 flex-col gap-1.5">
+          <li key={key} className="flex min-w-0 flex-1 flex-col gap-1.5">
             <button
               type="button"
               disabled={index > step && !done}
@@ -33,7 +33,7 @@ function Stepper({ step, onJump }) {
               }`}
             />
             <span
-              className={`text-[11.5px] font-semibold leading-snug ${
+              className={`truncate text-[10.5px] font-semibold leading-snug sm:text-[11.5px] ${
                 active ? 'text-brand-900' : done ? 'text-slate-600' : 'text-slate-400'
               }`}
             >
@@ -239,7 +239,7 @@ export default function BookingWizard({ initialGround }) {
         <p className="eyebrow">{settings.shortName || 'BPCG'} Booking Desk</p>
         <h1 className="section-heading mt-1.5">{t('book.title')}</h1>
 
-        <div className="card mt-6 p-5 sm:p-7">
+        <div className="card mt-6 p-4 sm:p-7">
           <Stepper step={step} onJump={setStep} />
 
           {step === 1 ? (
@@ -509,9 +509,9 @@ export default function BookingWizard({ initialGround }) {
 function Row({ label, value, strong }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="shrink-0 text-slate-500">{label}</dt>
       <dd
-        className={`text-right tabular ${
+        className={`min-w-0 break-words text-right tabular ${
           strong ? 'font-stadium text-[1.2rem] leading-none text-brand-900' : 'font-semibold text-slate-900'
         }`}
       >

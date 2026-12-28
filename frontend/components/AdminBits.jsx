@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 export function Panel({ title, hint, children, actions, className = '' }) {
   return (
-    <section className={`card p-5 md:p-6 ${className}`}>
+    <section className={`card p-4 sm:p-5 md:p-6 ${className}`}>
       <div className="mb-4 flex flex-wrap items-start gap-3">
         <div className="min-w-0">
           <h2 className="text-[15.5px] font-bold tracking-[-0.01em] text-slate-950">{title}</h2>

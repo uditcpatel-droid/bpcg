@@ -181,7 +181,7 @@ function NotificationBell({ signedIn }) {
         ) : null}
       </button>
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[320px] rounded-2xl border border-line-strong bg-white p-3.5 shadow-xl">
+        <div className="fixed inset-x-3 top-20 z-50 rounded-2xl border border-line-strong bg-white p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[320px]">
           <div className="flex items-center gap-2 border-b border-line pb-2.5">
             <p className="text-[13.5px] font-bold text-slate-950">Live alerts</p>
             <button

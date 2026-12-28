@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { adminGet, adminSend } from '@/lib/adminClient'
+import { isWeekend, todayIST } from '@/lib/time'
 import { EmptyState, Field, Panel, SaveState } from '@/components/AdminBits'
 import StatusBadge from '@/components/StatusBadge'
 
@@ -147,21 +148,113 @@ function RowEditor({ booking, onSaved, onClose }) {
   )
 }
 
+function computeAutoQuote(pricing, specials, form) {
+  if (!pricing || !form.date || !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) return null
+  const groundRate = pricing[form.ground]
+  if (!groundRate) return null
+
+  const dateSpecials = (specials ?? []).filter((s) => s.date === form.date)
+  const special =
+    dateSpecials.find((s) => s.ground === form.ground) ??
+    dateSpecials.find((s) => s.ground === 'both') ??
+    null
+
+  const hours = Math.max(0, Number(form.hours) || 0)
+  const blockHours = Number(groundRate.blockHours || 3)
+
+  if (form.session === 'morning') {
+    const weekend = isWeekend(form.date)
+    const base = Number(weekend ? groundRate.weekendMorning : groundRate.weekdayMorning) || 0
+    const ratePerUnit = special?.morning != null ? Number(special.morning) : base
+    const total = Math.round(ratePerUnit * (hours / blockHours))
+    const label = special?.morning != null
+      ? `Special date (${special.label || 'override'}) · ${INR(ratePerUnit)} / ${blockHours} hrs`
+      : `${weekend ? 'Weekend' : 'Weekday'} morning · ${INR(ratePerUnit)} / ${blockHours} hrs`
+    return { total, label, blockHours, specialApplied: special?.morning != null }
+  }
+
+  const base = Number(groundRate.nightPerHour) || 0
+  const ratePerUnit = special?.nightPerHour != null ? Number(special.nightPerHour) : base
+  const total = Math.round(ratePerUnit * hours)
+  const label = special?.nightPerHour != null
+    ? `Special date (${special.label || 'override'}) · ${INR(ratePerUnit)}/hr`
+    : `Night rate · ${INR(ratePerUnit)}/hr`
+  return { total, label, blockHours: null, specialApplied: special?.nightPerHour != null }
+}
+
 function ManualBooking({ onCreated }) {
-  const [form, setForm] = useState({ ...EMPTY_MANUAL, date: new Date().toISOString().slice(0, 10) })
+  const [form, setForm] = useState({ ...EMPTY_MANUAL, date: todayIST() })
+  const [pricing, setPricing] = useState(null)
+  const [specials, setSpecials] = useState([])
+  const [pricingError, setPricingError] = useState('')
+  const [totalEdited, setTotalEdited] = useState(false)
+  const [paidEdited, setPaidEdited] = useState(false)
   const [state, setState] = useState('idle')
   const [error, setError] = useState('')
   const [canOverride, setCanOverride] = useState(false)
 
-  const set = (key) => (event) => setForm({ ...form, [key]: event?.target ? event.target.value : event })
+  useEffect(() => {
+    let active = true
+    adminGet('/api/admin/pricing')
+      .then((data) => {
+        if (!active) return
+        setPricing(data.pricing)
+        setSpecials(data.specials ?? [])
+        setPricingError('')
+      })
+      .catch((e) => {
+        if (!active) return
+        setPricingError(e.message || 'Could not load pricing rates')
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const autoQuote = useMemo(
+    () => computeAutoQuote(pricing, specials, form),
+    [pricing, specials, form.date, form.ground, form.session, form.hours],
+  )
+
+  const autoTotal = form.paymentMode === 'free' ? 0 : autoQuote?.total ?? null
+  const totalValue = totalEdited ? form.amountOverride : autoTotal !== null ? String(autoTotal) : form.amountOverride
+  const effectiveTotal = totalValue !== '' && Number.isFinite(Number(totalValue)) ? Math.max(0, Number(totalValue)) : null
+  const autoPaid =
+    form.paymentMode === 'free' || form.paymentMode === 'online'
+      ? 0
+      : effectiveTotal
+  const paidValue = paidEdited ? form.paidAmount : autoPaid !== null ? String(autoPaid) : form.paidAmount
+
+  const set = (key) => (event) => {
+    const value = event?.target ? event.target.value : event
+    if (key === 'session') {
+      const nextStart =
+        value === 'night' && form.startTime >= '06:00' && form.startTime < '18:00'
+          ? '19:00'
+          : value === 'morning' && (form.startTime >= '18:00' || form.startTime < '06:00')
+            ? '07:00'
+            : form.startTime
+      setForm({ ...form, session: value, startTime: nextStart })
+      return
+    }
+    setForm({ ...form, [key]: value })
+  }
 
   async function submit(ignoreConflict = false) {
     setState('saving')
     setError('')
     try {
-      const data = await adminSend('/api/admin/bookings', 'POST', { ...form, ignoreConflict })
+      const payload = {
+        ...form,
+        amountOverride: totalEdited ? form.amountOverride : form.paymentMode === 'free' ? '0' : '',
+        paidAmount: paidEdited ? form.paidAmount : paidValue,
+        ignoreConflict,
+      }
+      const data = await adminSend('/api/admin/bookings', 'POST', payload)
       setState('saved')
       setCanOverride(false)
+      setTotalEdited(false)
+      setPaidEdited(false)
       onCreated(data.booking)
       setForm({ ...EMPTY_MANUAL, date: form.date })
     } catch (e) {
@@ -170,6 +263,60 @@ function ManualBooking({ onCreated }) {
       setCanOverride(Boolean(e.canOverride))
     }
   }
+
+  const totalHint = totalEdited ? (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span>
+        Edited{autoTotal !== null ? ` · auto: ${INR(autoTotal)}` : ''}
+      </span>
+      {autoTotal !== null ? (
+        <button
+          type="button"
+          className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900"
+          onClick={() => {
+            setTotalEdited(false)
+            setForm((prev) => ({ ...prev, amountOverride: '' }))
+          }}
+        >
+          Reset to auto
+        </button>
+      ) : null}
+    </span>
+  ) : pricingError ? (
+    pricingError
+  ) : autoQuote ? (
+    form.paymentMode === 'free'
+      ? `Free booking (normal rate: ${INR(autoQuote.total)})`
+      : `Auto: ${autoQuote.label}`
+  ) : (
+    'Loading rate…'
+  )
+
+  const paidHint = paidEdited ? (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span>
+        Edited{autoPaid !== null ? ` · auto: ${INR(autoPaid)}` : ''}
+      </span>
+      <button
+        type="button"
+        className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900"
+        onClick={() => {
+          setPaidEdited(false)
+          setForm((prev) => ({ ...prev, paidAmount: '' }))
+        }}
+      >
+        Reset
+      </button>
+    </span>
+  ) : form.paymentMode === 'online' ? (
+    'Auto: ₹0 until paid online'
+  ) : form.paymentMode === 'free' ? (
+    'Auto: ₹0 (free booking)'
+  ) : effectiveTotal !== null ? (
+    `Auto: full (${INR(effectiveTotal)}) · editable`
+  ) : (
+    'leave blank = full'
+  )
 
   return (
     <Panel title="Add manual / offline booking" hint="Walk-in, phone call, or a tournament slot you booked yourself.">
@@ -218,20 +365,28 @@ function ManualBooking({ onCreated }) {
             <option value="online">Online link sent later</option>
           </select>
         </Field>
-        <Field label="Amount paid">
+        <Field label="Total amount" hint={totalHint}>
           <input
             type="number"
-            value={form.paidAmount}
-            onChange={(e) => setForm({ ...form, paidAmount: e.target.value })}
-            placeholder="leave blank = full"
+            min="0"
+            value={totalValue}
+            onChange={(e) => {
+              setTotalEdited(true)
+              setForm({ ...form, amountOverride: e.target.value })
+            }}
+            placeholder="auto-calculated"
           />
         </Field>
-        <Field label="Override total price">
+        <Field label="Amount paid" hint={paidHint}>
           <input
             type="number"
-            value={form.amountOverride}
-            onChange={(e) => setForm({ ...form, amountOverride: e.target.value })}
-            placeholder="use calculated rate"
+            min="0"
+            value={paidValue}
+            onChange={(e) => {
+              setPaidEdited(true)
+              setForm({ ...form, paidAmount: e.target.value })
+            }}
+            placeholder="auto = full"
           />
         </Field>
         <Field label="Booking type">
@@ -366,70 +521,131 @@ export default function AdminBookings() {
 
       {error ? <p className="field-error">{error}</p> : null}
 
-      <div className="card overflow-x-auto">
+      <div className="card overflow-hidden">
         {loading ? (
           <EmptyState>Loading bookings…</EmptyState>
         ) : rows.length === 0 ? (
           <EmptyState>No bookings match these filters.</EmptyState>
         ) : (
-          <table className="w-full min-w-[860px] border-collapse text-left text-[13.5px]">
-            <thead>
-              <tr className="border-b border-line bg-paper text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
-                {['Booking', 'Slot', 'Ground', 'Customer', 'Total', 'Paid', 'Balance', 'Status', ''].map((head) => (
-                  <th key={head} className="px-3.5 py-3">
-                    {head}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+          <>
+            <div className="divide-y divide-line md:hidden">
               {rows.map((row) => (
-                <tr key={row.id} className="align-top transition-colors hover:bg-slate-50/70">
-                  <td className="px-3.5 py-3">
-                    <p className="font-mono text-[13px] font-bold text-brand-900">{row.bookingCode}</p>
-                    <p className="text-[12px] text-slate-500">{row.dateLabel}</p>
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <p className="font-semibold text-slate-900 tabular">{row.slotLabel}</p>
-                    <p className="text-[12px] text-slate-500">
-                      {row.hours} hrs · {row.session}
-                    </p>
-                  </td>
-                  <td className="px-3.5 py-3 text-[13px] text-slate-700">{row.groundLabel}</td>
-                  <td className="px-3.5 py-3">
-                    <p className="font-semibold text-slate-900">{row.customer?.name}</p>
-                    <a href={`tel:${row.customer?.phone}`} className="text-[12px] text-brand-700 tabular underline underline-offset-2">
-                      {row.customer?.phone}
-                    </a>
-                    {row.source && row.source !== 'web' ? (
-                      <p className="text-[11px] uppercase tracking-wide text-slate-400">{row.source}</p>
-                    ) : null}
-                  </td>
-                  <td className="px-3.5 py-3 font-bold tabular text-slate-950">{INR(row.totalAmount)}</td>
-                  <td className="px-3.5 py-3 tabular text-slate-800">{INR(row.amountPaid)}</td>
-                  <td className="px-3.5 py-3 font-semibold tabular text-amber-700">{INR(row.balance)}</td>
-                  <td className="px-3.5 py-3">
-                    <div className="flex flex-col items-start gap-1">
+                <div key={row.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[13px] font-bold text-brand-900">{row.bookingCode}</p>
+                      <p className="text-[12px] text-slate-500">
+                        {row.dateLabel} · {row.groundLabel}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
                       <StatusBadge status={row.status} />
                       <StatusBadge status={row.paymentStatus} />
-                      {row.paymentId ? (
-                        <span className="font-mono text-[11px] text-slate-500">{row.paymentId}</span>
-                      ) : null}
                     </div>
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <button
-                      type="button"
-                      className="compact border border-line bg-slate-100 text-slate-800 hover:bg-slate-200"
-                      onClick={() => setOpenId(openId === row.id ? null : row.id)}
-                    >
-                      {openId === row.id ? 'Hide' : 'Edit'}
-                    </button>
-                  </td>
-                </tr>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                    <div>
+                      <p className="font-semibold text-slate-900 tabular">{row.slotLabel}</p>
+                      <p className="text-[12px] text-slate-500">
+                        {row.hours} hrs · {row.session}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold text-slate-900">{row.customer?.name}</p>
+                      <a href={`tel:${row.customer?.phone}`} className="text-[12px] text-brand-700 tabular underline underline-offset-2">
+                        {row.customer?.phone}
+                      </a>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-paper p-2.5 text-center text-[12px]">
+                    <div>
+                      <p className="text-[10.5px] font-semibold uppercase text-slate-500">Total</p>
+                      <p className="font-bold tabular text-slate-950">{INR(row.totalAmount)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] font-semibold uppercase text-slate-500">Paid</p>
+                      <p className="font-bold tabular text-brand-800">{INR(row.amountPaid)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] font-semibold uppercase text-slate-500">Balance</p>
+                      <p className="font-bold tabular text-amber-700">{INR(row.balance)}</p>
+                    </div>
+                  </div>
+                  {row.paymentId ? (
+                    <p className="font-mono text-[11px] text-slate-500">Ref: {row.paymentId}</p>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm w-full"
+                    onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                  >
+                    {openId === row.id ? 'Hide editor' : 'Edit booking'}
+                  </button>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[860px] border-collapse text-left text-[13.5px]">
+                <thead>
+                  <tr className="border-b border-line bg-paper text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
+                    {['Booking', 'Slot', 'Ground', 'Customer', 'Total', 'Paid', 'Balance', 'Status', ''].map((head) => (
+                      <th key={head} className="px-3.5 py-3">
+                        {head}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((row) => (
+                    <tr key={row.id} className="align-top transition-colors hover:bg-slate-50/70">
+                      <td className="px-3.5 py-3">
+                        <p className="font-mono text-[13px] font-bold text-brand-900">{row.bookingCode}</p>
+                        <p className="text-[12px] text-slate-500">{row.dateLabel}</p>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <p className="font-semibold text-slate-900 tabular">{row.slotLabel}</p>
+                        <p className="text-[12px] text-slate-500">
+                          {row.hours} hrs · {row.session}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-3 text-[13px] text-slate-700">{row.groundLabel}</td>
+                      <td className="px-3.5 py-3">
+                        <p className="font-semibold text-slate-900">{row.customer?.name}</p>
+                        <a href={`tel:${row.customer?.phone}`} className="text-[12px] text-brand-700 tabular underline underline-offset-2">
+                          {row.customer?.phone}
+                        </a>
+                        {row.source && row.source !== 'web' ? (
+                          <p className="text-[11px] uppercase tracking-wide text-slate-400">{row.source}</p>
+                        ) : null}
+                      </td>
+                      <td className="px-3.5 py-3 font-bold tabular text-slate-950">{INR(row.totalAmount)}</td>
+                      <td className="px-3.5 py-3 tabular text-slate-800">{INR(row.amountPaid)}</td>
+                      <td className="px-3.5 py-3 font-semibold tabular text-amber-700">{INR(row.balance)}</td>
+                      <td className="px-3.5 py-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge status={row.status} />
+                          <StatusBadge status={row.paymentStatus} />
+                          {row.paymentId ? (
+                            <span className="font-mono text-[11px] text-slate-500">{row.paymentId}</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <button
+                          type="button"
+                          className="compact border border-line bg-slate-100 text-slate-800 hover:bg-slate-200"
+                          onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                        >
+                          {openId === row.id ? 'Hide' : 'Edit'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

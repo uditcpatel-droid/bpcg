@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { adminGet, adminSend } from '@/lib/adminClient'
+import { isFull24Hours, windowCoverageHours } from '@/lib/time'
 import { Field, Panel, SaveState, Toggle } from '@/components/AdminBits'
 
 export default function AdminSettings() {
@@ -146,6 +147,66 @@ export default function AdminSettings() {
               onChange={(on) => setOwner({ ...owner, notifyOn: { ...owner.notifyOn, [key]: on } })}
             />
           ))}
+        </div>
+      </Panel>
+
+      <Panel
+        title="Ground open hours (24-hour supported)"
+        hint="Manage morning and night session timings. Click Save settings above after changing."
+        actions={
+          <>
+            <span
+              className={`chip ${
+                isFull24Hours(timing.morningWindow, timing.nightWindow)
+                  ? 'bg-brand-100 text-brand-900'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {isFull24Hours(timing.morningWindow, timing.nightWindow)
+                ? 'Open 24 hrs / day'
+                : `${windowCoverageHours(timing.morningWindow, timing.nightWindow)} hrs / day`}
+            </span>
+            <button
+              type="button"
+              className="compact border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
+              onClick={() =>
+                setTiming({
+                  ...timing,
+                  morningWindow: { start: '06:00', end: '18:00' },
+                  nightWindow: { start: '18:00', end: '06:00' },
+                })
+              }
+            >
+              Set 24 hours
+            </button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Field label="Morning start" hint="HH:MM (24h)">
+            <input
+              value={timing.morningWindow?.start ?? '06:00'}
+              onChange={(e) => setTiming({ ...timing, morningWindow: { ...timing.morningWindow, start: e.target.value } })}
+            />
+          </Field>
+          <Field label="Morning end" hint="HH:MM (24h)">
+            <input
+              value={timing.morningWindow?.end ?? '18:00'}
+              onChange={(e) => setTiming({ ...timing, morningWindow: { ...timing.morningWindow, end: e.target.value } })}
+            />
+          </Field>
+          <Field label="Night start" hint="HH:MM (24h)">
+            <input
+              value={timing.nightWindow?.start ?? '18:00'}
+              onChange={(e) => setTiming({ ...timing, nightWindow: { ...timing.nightWindow, start: e.target.value } })}
+            />
+          </Field>
+          <Field label="Night end" hint="06:00 = overnight 24h">
+            <input
+              value={timing.nightWindow?.end ?? '06:00'}
+              onChange={(e) => setTiming({ ...timing, nightWindow: { ...timing.nightWindow, end: e.target.value } })}
+            />
+          </Field>
         </div>
       </Panel>
 

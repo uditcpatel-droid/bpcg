@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useApp, money } from './AppProvider'
-import { prettyTime } from '@/lib/time'
+import { isFull24Hours, prettyTime } from '@/lib/time'
 import { ArrowRightIcon } from './Icons'
 
 /** Reference-style clean horizontal tariff table sourced live from admin pricing. */
@@ -25,6 +25,7 @@ export default function PricingTable({ compact = false }) {
   const nightEnd =
     settings.nightWindow.end === '24:00' ? '12 AM' : prettyTime(settings.nightWindow.end).replace(':00', '')
   const nightWindow = `${prettyTime(settings.nightWindow.start).replace(':00', '')} – ${nightEnd}`
+  const open24 = isFull24Hours(settings.morningWindow, settings.nightWindow)
 
   const rows = [
     {
@@ -67,7 +68,10 @@ export default function PricingTable({ compact = false }) {
       {!compact ? (
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Live Rates</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="eyebrow">Live Rates</p>
+              {open24 ? <span className="chip bg-brand-100 text-brand-900">Open 24 Hours</span> : null}
+            </div>
             <h2 className="section-heading mt-1.5">{t('section.pricing')}</h2>
           </div>
           <Link href="/book" className="btn btn-primary btn-sm">
@@ -77,7 +81,30 @@ export default function PricingTable({ compact = false }) {
         </div>
       ) : null}
 
-      <div className={`overflow-hidden rounded-2xl border border-line bg-white ${compact ? 'mt-0' : 'mt-6'}`}>
+      <div className={`space-y-3 sm:hidden ${compact ? 'mt-0' : 'mt-5'}`}>
+        {rows.map((row) => (
+          <div key={row.key} className="rounded-2xl border border-line bg-white p-4">
+            <p className="text-[14.5px] font-semibold text-slate-900">{row.title}</p>
+            <p className="mt-0.5 text-[12px] text-slate-500">{row.sub}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-line pt-3">
+              <div className="rounded-xl bg-paper px-3 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">{t('pricing.big')}</p>
+                <p className="mt-1 font-stadium text-[1.4rem] leading-none text-slate-950 tabular">{money(row.big)}</p>
+                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">{row.bigUnit}</p>
+                {row.bigNote ? <p className="mt-1 text-[11px] font-semibold text-brand-800 tabular">{row.bigNote}</p> : null}
+              </div>
+              <div className="rounded-xl bg-paper px-3 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">{t('pricing.small')}</p>
+                <p className="mt-1 font-stadium text-[1.4rem] leading-none text-slate-950 tabular">{money(row.small)}</p>
+                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">{row.smallUnit}</p>
+                {row.smallNote ? <p className="mt-1 text-[11px] font-semibold text-brand-800 tabular">{row.smallNote}</p> : null}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className={`hidden overflow-hidden rounded-2xl border border-line bg-white sm:block ${compact ? 'mt-0' : 'mt-6'}`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-left">
             <thead>

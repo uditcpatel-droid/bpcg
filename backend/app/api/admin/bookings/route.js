@@ -65,6 +65,7 @@ export async function POST(request) {
     session: value.session,
     startTime: value.startTime,
     hours: value.hours,
+    allowPast: true,
   })
   if (!quote.ok && body.ignoreConflict !== true) {
     return fail(quote.errors.join(' '), 422, { canOverride: true })
@@ -83,13 +84,15 @@ export async function POST(request) {
     )
   }
 
-  const total =
-    body.amountOverride !== undefined && body.amountOverride !== ''
-      ? Math.max(0, Number(body.amountOverride))
-      : quote.ok
-        ? quote.total
-        : 0
   const paymentMode = ['cash', 'offline', 'online', 'free'].includes(body.paymentMode) ? body.paymentMode : 'cash'
+  const total =
+    body.amountOverride !== undefined && body.amountOverride !== '' && Number.isFinite(Number(body.amountOverride))
+      ? Math.max(0, Number(body.amountOverride))
+      : paymentMode === 'free'
+        ? 0
+        : quote.ok
+          ? quote.total
+          : 0
   const paidAmount =
     paymentMode === 'free'
       ? total

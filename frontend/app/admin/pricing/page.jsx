@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { adminGet, adminSend } from '@/lib/adminClient'
+import { isFull24Hours, windowCoverageHours } from '@/lib/time'
 import { Field, Panel, SaveState } from '@/components/AdminBits'
 
 const GROUND_LABEL = { big: 'Big Ground (65m)', small: 'Small Ground (52m)' }
@@ -167,47 +168,100 @@ export default function AdminPricing() {
           })}
         </div>
 
-        <div className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Field label="Morning window start">
-            <input
-              value={windows.morningWindow.start}
-              onChange={(e) => setWindows({ ...windows, morningWindow: { ...windows.morningWindow, start: e.target.value } })}
-            />
-          </Field>
-          <Field label="Morning window end">
-            <input
-              value={windows.morningWindow.end}
-              onChange={(e) => setWindows({ ...windows, morningWindow: { ...windows.morningWindow, end: e.target.value } })}
-            />
-          </Field>
-          <Field label="Night window start">
-            <input
-              value={windows.nightWindow.start}
-              onChange={(e) => setWindows({ ...windows, nightWindow: { ...windows.nightWindow, start: e.target.value } })}
-            />
-          </Field>
-          <Field label="Night window end" hint="use 24:00 for midnight">
-            <input
-              value={windows.nightWindow.end}
-              onChange={(e) => setWindows({ ...windows, nightWindow: { ...windows.nightWindow, end: e.target.value } })}
-            />
-          </Field>
-          <Field label="Slot hold (minutes)" hint="double-booking lock during payment">
-            <input
-              type="number"
-              min="2"
-              max="60"
-              value={windows.slotLockMinutes}
-              onChange={(e) => setWindows({ ...windows, slotLockMinutes: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label="Max advance days">
-            <input
-              type="number"
-              value={windows.maxAdvanceDays}
-              onChange={(e) => setWindows({ ...windows, maxAdvanceDays: Number(e.target.value) })}
-            />
-          </Field>
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h3 className="text-[14px] font-bold text-slate-900">Open hours &amp; session windows</h3>
+            <span
+              className={`chip ${
+                isFull24Hours(windows.morningWindow, windows.nightWindow)
+                  ? 'bg-brand-100 text-brand-900'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {isFull24Hours(windows.morningWindow, windows.nightWindow)
+                ? 'Open 24 hrs / day'
+                : `${windowCoverageHours(windows.morningWindow, windows.nightWindow)} hrs / day`}
+            </span>
+            <div className="flex flex-wrap gap-1.5 sm:ml-auto">
+              <button
+                type="button"
+                className="compact border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
+                onClick={() =>
+                  setWindows({
+                    ...windows,
+                    morningWindow: { start: '06:00', end: '18:00' },
+                    nightWindow: { start: '18:00', end: '06:00' },
+                  })
+                }
+              >
+                Set 24 hours open
+              </button>
+              <button
+                type="button"
+                className="compact border border-line bg-white text-slate-700 hover:bg-slate-50"
+                onClick={() =>
+                  setWindows({
+                    ...windows,
+                    morningWindow: { start: '06:00', end: '18:00' },
+                    nightWindow: { start: '18:00', end: '24:00' },
+                  })
+                }
+              >
+                6 AM – 12 AM
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+            <Field label="Morning start" hint="e.g. 06:00">
+              <input
+                value={windows.morningWindow.start}
+                placeholder="06:00"
+                onChange={(e) => setWindows({ ...windows, morningWindow: { ...windows.morningWindow, start: e.target.value } })}
+              />
+            </Field>
+            <Field label="Morning end" hint="e.g. 18:00">
+              <input
+                value={windows.morningWindow.end}
+                placeholder="18:00"
+                onChange={(e) => setWindows({ ...windows, morningWindow: { ...windows.morningWindow, end: e.target.value } })}
+              />
+            </Field>
+            <Field label="Night start" hint="e.g. 18:00">
+              <input
+                value={windows.nightWindow.start}
+                placeholder="18:00"
+                onChange={(e) => setWindows({ ...windows, nightWindow: { ...windows.nightWindow, start: e.target.value } })}
+              />
+            </Field>
+            <Field label="Night end" hint="06:00 = 24h overnight, 24:00 = midnight">
+              <input
+                value={windows.nightWindow.end}
+                placeholder="06:00"
+                onChange={(e) => setWindows({ ...windows, nightWindow: { ...windows.nightWindow, end: e.target.value } })}
+              />
+            </Field>
+            <Field label="Slot hold (mins)" hint="lock during payment">
+              <input
+                type="number"
+                min="2"
+                max="60"
+                value={windows.slotLockMinutes}
+                onChange={(e) => setWindows({ ...windows, slotLockMinutes: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label="Max advance days">
+              <input
+                type="number"
+                min="1"
+                max="365"
+                value={windows.maxAdvanceDays}
+                onChange={(e) => setWindows({ ...windows, maxAdvanceDays: Number(e.target.value) })}
+              />
+            </Field>
+          </div>
+          <p className="mt-2 text-[11.5px] text-slate-500">
+            Supports overnight hours (for example Night <code>18:00</code> to <code>06:00</code> covers 12 AM–6 AM and 6 PM–12 AM for full 24-hour booking). Click <strong>Save rates</strong> above to apply.
+          </p>
         </div>
       </Panel>
 

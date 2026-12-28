@@ -12,12 +12,12 @@ const TONES = { brand: 'text-brand-900', amber: 'text-amber-700', rose: 'text-ro
 
 function Kpi({ label, value, sub, tone = 'brand' }) {
   return (
-    <div className="card p-5">
-      <p className="eyebrow text-[10.5px]">{label}</p>
-      <p className={`mt-2 font-stadium text-[1.95rem] leading-none tabular ${TONES[tone] ?? TONES.brand}`}>
+    <div className="card p-3.5 sm:p-5">
+      <p className="eyebrow text-[10px] sm:text-[10.5px]">{label}</p>
+      <p className={`mt-1.5 font-stadium text-[1.5rem] leading-none tabular sm:mt-2 sm:text-[1.95rem] ${TONES[tone] ?? TONES.brand}`}>
         {value}
       </p>
-      {sub ? <p className="mt-1.5 text-[12.5px] text-slate-500">{sub}</p> : null}
+      {sub ? <p className="mt-1.5 text-[12px] text-slate-500 sm:text-[12.5px]">{sub}</p> : null}
     </div>
   )
 }
@@ -26,20 +26,22 @@ function Kpi({ label, value, sub, tone = 'brand' }) {
 function RevenueChart({ series }) {
   const max = Math.max(1, ...series.map((s) => s.collected))
   return (
-    <div className="flex h-44 items-end gap-1.5 pt-4">
-      {series.map((point) => (
-        <div key={point.date} className="group flex flex-1 flex-col items-center justify-end gap-1.5">
-          <span className="whitespace-nowrap text-[10px] font-semibold text-slate-600 opacity-0 tabular transition-opacity group-hover:opacity-100">
-            {INR(point.collected)}
-          </span>
-          <div
-            className="w-full rounded-t-md bg-brand-700 transition-colors group-hover:bg-brand-900"
-            style={{ height: `${Math.max(3, (point.collected / max) * 124)}px` }}
-            title={`${point.date} · ${INR(point.collected)} · ${point.count} bookings`}
-          />
-          <span className="text-[11px] font-medium text-slate-500 tabular">{point.date.slice(8)}</span>
-        </div>
-      ))}
+    <div className="overflow-x-auto pb-1">
+      <div className="flex h-44 min-w-[420px] items-end gap-1.5 pt-4">
+        {series.map((point) => (
+          <div key={point.date} className="group flex flex-1 flex-col items-center justify-end gap-1.5">
+            <span className="whitespace-nowrap text-[10px] font-semibold text-slate-600 opacity-0 tabular transition-opacity group-hover:opacity-100">
+              {INR(point.collected)}
+            </span>
+            <div
+              className="w-full rounded-t-md bg-brand-700 transition-colors group-hover:bg-brand-900"
+              style={{ height: `${Math.max(3, (point.collected / max) * 124)}px` }}
+              title={`${point.date} · ${INR(point.collected)} · ${point.count} bookings`}
+            />
+            <span className="text-[11px] font-medium text-slate-500 tabular">{point.date.slice(8)}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -87,7 +89,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         <Kpi label="Revenue today" value={INR(stats.totals.today.collected)} sub={`${stats.totals.today.count} bookings`} />
         <Kpi label="This week" value={INR(stats.totals.week.collected)} sub={`${stats.totals.week.count} bookings`} />
         <Kpi label="This month" value={INR(stats.totals.month.collected)} sub={`${stats.totals.month.count} bookings`} />
