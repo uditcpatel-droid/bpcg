@@ -186,5 +186,6 @@ export function validateBookingInput(input) {
   const hours = Number(input.hours)
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) errors.push('Please choose a valid duration.')
   if (input.website) errors.push('Spam detected.') // honeypot
-  return { errors, value: { name, phone, email, notes, date: input.date, ground: input.ground, session: input.session, startTime: input.startTime, hours } }
+  const paymentChoice = input.paymentChoice === 'full' ? 'full' : input.paymentChoice === 'advance' ? 'advance' : undefined
+  return { errors, value: { name, phone, email, notes, date: input.date, ground: input.ground, session: input.session, startTime: input.startTime, hours, paymentChoice } }
 }

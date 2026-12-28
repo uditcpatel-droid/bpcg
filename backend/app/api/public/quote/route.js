@@ -13,6 +13,8 @@ export async function POST(request) {
     session: body.session,
     startTime: body.startTime,
     hours: body.hours,
+    paymentChoice:
+      body.paymentChoice === 'full' ? 'full' : body.paymentChoice === 'advance' ? 'advance' : undefined,
   })
   if (!quote.ok) return fail(quote.errors.join(' '), 422, { errors: quote.errors })
   return ok({ quote })

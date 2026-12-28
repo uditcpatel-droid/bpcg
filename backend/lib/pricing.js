@@ -48,21 +48,24 @@ function specialForDate(specials, ground) {
 }
 
 /** How much the customer must pay online right now, per the admin's payment settings. */
-export function dueNowFor(total, settings) {
+export function dueNowFor(total, settings, paymentChoice) {
   const payment = settings?.payment ?? {}
-  if (payment.mode !== 'advance') return round(total)
+  const roundedTotal = round(total)
+  if (payment.mode !== 'advance') return roundedTotal
+  const allowChoice = payment.allowCustomerChoice !== false
+  if (paymentChoice === 'full' && allowChoice) return roundedTotal
   const due =
     payment.advanceType === 'fixed'
       ? round(payment.advanceValue)
-      : round((round(total) * Number(payment.advanceValue || 0)) / 100)
-  return Math.max(0, Math.min(due, round(total)))
+      : round((roundedTotal * Number(payment.advanceValue || 0)) / 100)
+  return Math.max(0, Math.min(due, roundedTotal))
 }
 
 /**
  * The single source of truth for money. Always called on the server; the browser
  * never sends a price.
  */
-export async function computeQuote({ ground, date, session, startTime, hours, allowPast = false }) {
+export async function computeQuote({ ground, date, session, startTime, hours, paymentChoice, allowPast = false }) {
   const errors = []
   if (!GROUND_LABELS[ground]) errors.push('Unknown ground')
   if (!['morning', 'night'].includes(session)) errors.push('Unknown session')
@@ -111,10 +114,22 @@ export async function computeQuote({ ground, date, session, startTime, hours, al
   const total = round(rate.ratePerUnit * billableUnits)
 
   const payment = settings.payment ?? {}
-  const amountDueNow = dueNowFor(total, settings)
+  const allowCustomerChoice = payment.allowCustomerChoice !== false
+  const advanceAmount = dueNowFor(total, settings, 'advance')
+  const canChoosePaymentPlan =
+    payment.mode === 'advance' && allowCustomerChoice && advanceAmount > 0 && advanceAmount < total
+  const effectiveMode =
+    payment.mode !== 'advance'
+      ? 'full'
+      : paymentChoice === 'full' && allowCustomerChoice
+        ? 'full'
+        : advanceAmount >= total
+          ? 'full'
+          : 'advance'
+  const amountDueNow = effectiveMode === 'full' ? total : advanceAmount
   const dueLabel =
-    payment.mode === 'advance'
-      ? `Advance (${payment.advanceType === 'fixed' ? rupees(payment.advanceValue) : `${payment.advanceValue}%`})`
+    effectiveMode === 'advance'
+      ? `Booking amount (${payment.advanceType === 'fixed' ? rupees(payment.advanceValue) : `${payment.advanceValue}%`})`
       : 'Full payment'
 
   return {
@@ -142,9 +157,13 @@ export async function computeQuote({ ground, date, session, startTime, hours, al
     specialLabel: special?.label ?? null,
     total,
     amountDueNow,
+    advanceAmount,
+    fullAmount: total,
+    canChoosePaymentPlan,
+    allowCustomerChoice,
     balance: total - amountDueNow,
     dueLabel,
-    paymentMode: payment.mode ?? 'full',
+    paymentMode: effectiveMode,
   }
 }
 

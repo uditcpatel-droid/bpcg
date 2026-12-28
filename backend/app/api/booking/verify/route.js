@@ -36,7 +36,9 @@ export async function POST(request) {
   }
 
   const settings = await getSettings()
-  const paymentFlow = resolvePaymentMethod(settings)
+  const paymentFlow = resolvePaymentMethod(settings, {
+    paymentMode: booking.amountDueNow < booking.totalAmount ? 'advance' : 'full',
+  })
 
   if (paymentFlow.method === 'razorpay_me') {
     const paymentReference = String(body.paymentReference ?? body.razorpay_payment_id ?? '').trim()

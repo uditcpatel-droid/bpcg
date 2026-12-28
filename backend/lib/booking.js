@@ -18,7 +18,9 @@ import {
   notifyPaymentFailure,
 } from './notify.js'
 import {
+  buildRazorpayPaymentUrl,
   createOrder,
+  isStaticRazorpayMeUrl,
   isValidPaymentReference,
   normalizeRazorpayMeUrl,
   razorpayIsConfigured,
@@ -26,19 +28,23 @@ import {
 } from './razorpay.js'
 
 /** Determines which online/offline payment flow applies for current settings and env keys. */
-export function resolvePaymentMethod(settings) {
-  if (!settings?.payment?.onlineEnabled) return { method: 'offline', razorpayMeUrl: '' }
-  if (razorpayIsConfigured()) return { method: 'razorpay_checkout', razorpayMeUrl: '' }
+export function resolvePaymentMethod(settings, quote) {
+  if (!settings?.payment?.onlineEnabled) return { method: 'offline', razorpayMeUrl: '', dedicatedAdvanceLink: false }
+  if (razorpayIsConfigured()) return { method: 'razorpay_checkout', razorpayMeUrl: '', dedicatedAdvanceLink: false }
+  const advanceUrl = normalizeRazorpayMeUrl(settings.payment?.advancePaymentUrl)
+  if (quote?.paymentMode === 'advance' && advanceUrl) {
+    return { method: 'razorpay_me', razorpayMeUrl: advanceUrl, dedicatedAdvanceLink: true }
+  }
   const razorpayMeUrl = normalizeRazorpayMeUrl(settings.payment?.razorpayMeUrl)
-  if (razorpayMeUrl) return { method: 'razorpay_me', razorpayMeUrl }
-  return { method: 'simulated', razorpayMeUrl: '' }
+  if (razorpayMeUrl) return { method: 'razorpay_me', razorpayMeUrl, dedicatedAdvanceLink: false }
+  return { method: 'simulated', razorpayMeUrl: '', dedicatedAdvanceLink: false }
 }
 
 /**
  * Step 1 of paying: hold the slot for 10 minutes and create a `pending` booking.
  * The lock has a TTL so an abandoned payment frees the ground automatically.
  */
-export async function startBooking({ customer, slot, captchaValid }) {
+export async function startBooking({ customer, slot, captchaValid, paymentChoice }) {
   if (captchaValid !== true) return { ok: false, error: 'Please answer the spam-check question.' }
 
   const settings = await getSettings()
@@ -48,6 +54,7 @@ export async function startBooking({ customer, slot, captchaValid }) {
     session: slot.session,
     startTime: slot.startTime,
     hours: slot.hours,
+    paymentChoice,
   })
   if (!quote.ok) return { ok: false, error: quote.errors.join(' ') }
   if (quote.amountDueNow <= 0 && settings.payment?.onlineEnabled) {
@@ -68,7 +75,7 @@ export async function startBooking({ customer, slot, captchaValid }) {
     return { ok: false, error: 'This slot was just booked by someone else. Please pick another slot.', code: 'SLOT_TAKEN' }
   }
 
-  const paymentFlow = resolvePaymentMethod(settings)
+  const paymentFlow = resolvePaymentMethod(settings, quote)
   const booking = await createBooking({
     date: quote.date,
     ground: quote.ground,
@@ -114,6 +121,17 @@ export async function startBooking({ customer, slot, captchaValid }) {
     await updateBooking(booking.id, { 'razorpay.orderId': order.id })
   }
 
+  const checkoutLink =
+    paymentFlow.method === 'razorpay_me'
+      ? buildRazorpayPaymentUrl(paymentFlow.razorpayMeUrl, {
+          amount: quote.amountDueNow,
+          customer,
+        })
+      : ''
+  const paymentLinkAutoFilled = Boolean(
+    paymentFlow.dedicatedAdvanceLink || (checkoutLink && !isStaticRazorpayMeUrl(checkoutLink)),
+  )
+
   return {
     ok: true,
     booking: await getBookingByCode(booking.bookingCode),
@@ -121,7 +139,8 @@ export async function startBooking({ customer, slot, captchaValid }) {
     order,
     lockMinutes: minutes,
     paymentMethod: paymentFlow.method,
-    razorpayMeUrl: paymentFlow.razorpayMeUrl,
+    razorpayMeUrl: checkoutLink,
+    paymentLinkAutoFilled,
     simulated: paymentFlow.method === 'simulated',
   }
 }

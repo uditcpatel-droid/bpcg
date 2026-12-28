@@ -157,7 +157,7 @@ export default function PricingTable({ compact = false }) {
       <p className="mt-3 text-[12px] text-slate-500">
         {t('pricing.liveNote')}
         {settings.payment?.mode === 'advance'
-          ? ` · ${settings.payment.advanceType === 'fixed' ? money(settings.payment.advanceValue) : `${settings.payment.advanceValue}%`} advance payable online.`
+          ? ` · ${settings.payment.advanceType === 'fixed' ? money(settings.payment.advanceValue) : `${settings.payment.advanceValue}%`} booking amount${settings.payment.allowCustomerChoice !== false ? ' or full payment' : ''} payable online.`
           : ''}
       </p>
     </>

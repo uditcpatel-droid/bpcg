@@ -41,10 +41,12 @@ export const DEFAULT_SETTINGS = {
   payment: {
     onlineEnabled: true,
     mode: 'advance', // 'full' | 'advance'
-    advanceType: 'percent', // 'fixed' | 'percent'
-    advanceValue: 30,
+    advanceType: 'fixed', // 'fixed' | 'percent'
+    advanceValue: 1000,
+    allowCustomerChoice: true,
     allowCashBooking: true,
     razorpayMeUrl: 'https://razorpay.me/@uditchetanbhaipatel',
+    advancePaymentUrl: '',
   },
   cancellationPolicy:
     'Bookings can be cancelled up to 24 hours before the slot. Advance paid is refunded to the original payment method after admin approval. No refund for no-shows.',

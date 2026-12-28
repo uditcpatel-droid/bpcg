@@ -22,6 +22,7 @@ export async function POST(request) {
       hours: value.hours,
     },
     captchaValid: checkCaptcha(body.captchaToken, body.captchaAnswer),
+    paymentChoice: value.paymentChoice,
   })
 
   if (!result.ok) return fail(result.error, 409, { code: result.code })
@@ -45,6 +46,9 @@ export async function POST(request) {
       ratePerUnit: result.quote.ratePerUnit,
       total: result.quote.total,
       amountDueNow: result.quote.amountDueNow,
+      advanceAmount: result.quote.advanceAmount,
+      fullAmount: result.quote.fullAmount,
+      canChoosePaymentPlan: result.quote.canChoosePaymentPlan,
       balance: result.quote.balance,
       dueLabel: result.quote.dueLabel,
       paymentMode: result.quote.paymentMode,
@@ -53,6 +57,7 @@ export async function POST(request) {
     razorpay: publicRazorpayConfig(),
     paymentMethod: result.paymentMethod,
     razorpayMeUrl: result.razorpayMeUrl || null,
+    paymentLinkAutoFilled: Boolean(result.paymentLinkAutoFilled),
     lockMinutes: result.lockMinutes,
     simulated: result.simulated,
   })

@@ -121,19 +121,41 @@ Total: ${money(booking.totalAmount)} · Paid: ${money(booking.amountPaid)}`
       {booking.status === 'pending' &&
       !booking.paymentId &&
       settings.payment?.onlineEnabled &&
-      settings.payment?.razorpayMeUrl &&
-      phone ? (
-        <div className="border-t border-line p-5">
-          <RazorpayMeBox
-            bookingCode={booking.bookingCode}
-            phone={phone}
-            amountDueNow={booking.amountDueNow ?? booking.totalAmount}
-            razorpayMeUrl={settings.payment.razorpayMeUrl}
-            onSubmitted={() => onChanged?.()}
-            onCancelled={() => onChanged?.()}
-          />
-        </div>
-      ) : null}
+      (settings.payment?.razorpayMeUrl || settings.payment?.advancePaymentUrl) &&
+      phone ? (() => {
+        const isAdvanceDue = Number(booking.amountDueNow ?? booking.totalAmount) < Number(booking.totalAmount)
+        const baseLink =
+          isAdvanceDue && settings.payment?.advancePaymentUrl
+            ? settings.payment.advancePaymentUrl
+            : settings.payment?.razorpayMeUrl || settings.payment?.advancePaymentUrl
+        const dueAmount = Math.round(Number(booking.amountDueNow ?? booking.totalAmount) || 0)
+        const isPaymentPage = /^https:\/\/pages\.razorpay\.com\//i.test(String(baseLink ?? ''))
+        let paymentLink = baseLink
+        if (isPaymentPage && dueAmount > 0) {
+          try {
+            const u = new URL(baseLink)
+            u.searchParams.set('amount', String(dueAmount))
+            u.searchParams.set('phone', String(phone).replace(/\D/g, '').slice(-10))
+            paymentLink = u.toString()
+          } catch {
+            paymentLink = baseLink
+          }
+        }
+        return (
+          <div className="border-t border-line p-5">
+            <RazorpayMeBox
+              bookingCode={booking.bookingCode}
+              phone={phone}
+              amountDueNow={dueAmount}
+              paymentMode={isAdvanceDue ? 'advance' : 'full'}
+              razorpayMeUrl={paymentLink}
+              autoFilled={Boolean((isAdvanceDue && settings.payment?.advancePaymentUrl) || isPaymentPage)}
+              onSubmitted={() => onChanged?.()}
+              onCancelled={() => onChanged?.()}
+            />
+          </div>
+        )
+      })() : null}
 
       {showActions ? (
         <div className="flex flex-wrap gap-2 border-t border-line bg-slate-50/70 px-5 py-3.5">

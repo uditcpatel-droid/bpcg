@@ -9,7 +9,9 @@ export default function RazorpayMeBox({
   bookingCode,
   phone,
   amountDueNow,
+  paymentMode,
   razorpayMeUrl,
+  autoFilled = false,
   lockMinutes,
   onSubmitted,
   onCancelled,
@@ -82,11 +84,16 @@ export default function RazorpayMeBox({
     }
   }
 
+  const isAdvance = paymentMode === 'advance'
+  const isStaticHandle = /^https:\/\/razorpay\.me\//i.test(String(razorpayMeUrl ?? '')) && !autoFilled
+
   return (
     <div className="space-y-4 rounded-2xl border border-brand-200 bg-brand-50/55 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow text-brand-800">{t('book.payViaRazorpayMe')}</p>
+          <p className="eyebrow text-brand-800">
+            {t('book.payViaRazorpayMe')} · {isAdvance ? t('book.payBookingAmount') : t('book.payFullAmount')}
+          </p>
           <p className="mt-1 flex flex-wrap items-baseline gap-2">
             <span className="font-stadium text-[1.65rem] leading-none text-brand-950 tabular">
               {money(amountDueNow)}
@@ -112,9 +119,25 @@ export default function RazorpayMeBox({
         </div>
       </div>
 
+      {isStaticHandle ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12.5px] leading-snug text-amber-900">
+          {t('book.razorpayMeManualAmountNote', { amount: money(amountDueNow) })}
+        </p>
+      ) : null}
+
       <ol className="list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed text-slate-700">
         <li>
-          Tap <strong>{t('book.openRazorpayMe')}</strong> and enter <strong className="tabular">{money(amountDueNow)}</strong>.
+          {autoFilled ? (
+            <>
+              Tap <strong>{t('book.openRazorpayMe')}</strong> and pay the pre-filled amount{' '}
+              <strong className="tabular">{money(amountDueNow)}</strong>.
+            </>
+          ) : (
+            <>
+              Tap <strong>{t('book.openRazorpayMe')}</strong> and enter{' '}
+              <strong className="tabular">{money(amountDueNow)}</strong>.
+            </>
+          )}
         </li>
         <li>
           Add Booking ID <strong className="font-mono">{bookingCode}</strong> in the payment note/purpose if shown.

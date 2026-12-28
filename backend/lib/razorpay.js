@@ -40,6 +40,39 @@ export function normalizeRazorpayMeUrl(raw) {
   }
 }
 
+export function isStaticRazorpayMeUrl(raw) {
+  try {
+    return new URL(String(raw ?? '')).hostname.toLowerCase() === 'razorpay.me'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Appends prefill query parameters for hosted Razorpay Payment Pages
+ * (`pages.razorpay.com`), which accept `amount` in rupees plus customer contact.
+ * Generic `razorpay.me/@handle` profile URLs do not support arbitrary URL amounts
+ * and are returned unchanged so the link stays valid.
+ */
+export function buildRazorpayPaymentUrl(raw, { amount, customer } = {}) {
+  const normalized = normalizeRazorpayMeUrl(raw)
+  if (!normalized) return ''
+  try {
+    const parsed = new URL(normalized)
+    if (parsed.hostname.toLowerCase() === 'pages.razorpay.com') {
+      const rupeeAmount = Math.round(Number(amount) || 0)
+      if (rupeeAmount > 0) parsed.searchParams.set('amount', String(rupeeAmount))
+      const email = String(customer?.email ?? '').trim()
+      if (email) parsed.searchParams.set('email', email)
+      const phone = String(customer?.phone ?? '').replace(/\D/g, '').slice(-10)
+      if (phone.length === 10) parsed.searchParams.set('phone', phone)
+    }
+    return parsed.toString()
+  } catch {
+    return normalized
+  }
+}
+
 const PAYMENT_REF_RE = /^[A-Za-z0-9_.-]{6,64}$/
 
 export function isValidPaymentReference(ref) {

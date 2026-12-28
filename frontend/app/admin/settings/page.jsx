@@ -84,37 +84,54 @@ export default function AdminSettings() {
             onChange={(on) => setPayment({ ...payment, allowCashBooking: on })}
           />
           <Field
-            label="Razorpay.me / payment link"
-            hint="Used when Razorpay API keys are not set in .env"
+            label="Razorpay.me / Payment Page link"
+            hint="Used when Razorpay API keys are not set. Note: razorpay.me/@handle shows ₹0 (customer enters amount); pages.razorpay.com links auto-fill the amount."
           >
             <input
               type="url"
-              placeholder="https://razorpay.me/@uditchetanbhaipatel"
+              placeholder="https://pages.razorpay.com/pl_.../view or https://razorpay.me/@..."
               value={payment.razorpayMeUrl ?? ''}
               onChange={(e) => setPayment({ ...payment, razorpayMeUrl: e.target.value })}
             />
           </Field>
+          <Field
+            label="Fixed advance payment link (optional)"
+            hint="Paste a fixed ₹1,000 Razorpay Payment Link / Page URL if you are not using API keys."
+          >
+            <input
+              type="url"
+              placeholder="https://rzp.io/l/... or https://pages.razorpay.com/pl_.../view"
+              value={payment.advancePaymentUrl ?? ''}
+              onChange={(e) => setPayment({ ...payment, advancePaymentUrl: e.target.value })}
+            />
+          </Field>
           <Field label="Amount to collect online">
             <select value={payment.mode} onChange={(e) => setPayment({ ...payment, mode: e.target.value })}>
-              <option value="full">Full amount</option>
-              <option value="advance">Advance only</option>
+              <option value="full">Full amount only</option>
+              <option value="advance">Advance / Booking amount (default ₹1,000)</option>
             </select>
           </Field>
           {payment.mode === 'advance' ? (
             <>
               <Field label="Advance type">
                 <select value={payment.advanceType} onChange={(e) => setPayment({ ...payment, advanceType: e.target.value })}>
-                  <option value="percent">Percentage of total</option>
                   <option value="fixed">Fixed ₹ amount</option>
+                  <option value="percent">Percentage of total</option>
                 </select>
               </Field>
-              <Field label={payment.advanceType === 'percent' ? 'Advance %' : 'Advance ₹'} hint="balance is collected at the ground">
+              <Field label={payment.advanceType === 'percent' ? 'Advance %' : 'Booking amount (₹)'} hint="balance is collected at the ground">
                 <input
                   type="number"
                   value={payment.advanceValue}
                   onChange={(e) => setPayment({ ...payment, advanceValue: Number(e.target.value) })}
                 />
               </Field>
+              <Toggle
+                label="Let customer choose Advance or Full"
+                hint="Shows both ₹1,000 booking amount and Full Payment options at checkout"
+                checked={payment.allowCustomerChoice !== false}
+                onChange={(on) => setPayment({ ...payment, allowCustomerChoice: on })}
+              />
             </>
           ) : null}
         </div>

@@ -58,6 +58,7 @@ export default function BookingWizard({ initialGround }) {
   const [availability, setAvailability] = useState(null)
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [slot, setSlot] = useState(null)
+  const [paymentChoice, setPaymentChoice] = useState('advance')
   const [quote, setQuote] = useState(null)
   const [customer, setCustomer] = useState({ name: '', phone: '', email: '', notes: '' })
   const [honeypot, setHoneypot] = useState('')
@@ -104,14 +105,21 @@ export default function BookingWizard({ initialGround }) {
     }
   }, [ground, date])
 
-  // Server-side price calculation for the chosen slot.
+  // Server-side price calculation for the chosen slot and payment option.
   useEffect(() => {
     if (!slot) return
     let cancelled = false
     fetch('/api/public/quote', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ground, date, session: slot.session, startTime: slot.startTime, hours: slot.hours }),
+      body: JSON.stringify({
+        ground,
+        date,
+        session: slot.session,
+        startTime: slot.startTime,
+        hours: slot.hours,
+        paymentChoice,
+      }),
     })
       .then((res) => res.json())
       .then((data) => {
@@ -123,7 +131,7 @@ export default function BookingWizard({ initialGround }) {
     return () => {
       cancelled = true
     }
-  }, [slot, ground, date])
+  }, [slot, ground, date, paymentChoice])
 
   const loadCaptcha = useCallback(() => {
     fetch('/api/captcha', { cache: 'no-store' })
@@ -168,6 +176,7 @@ export default function BookingWizard({ initialGround }) {
           session: slot.session,
           startTime: slot.startTime,
           hours: slot.hours,
+          paymentChoice,
           captchaToken: captcha?.token,
           captchaAnswer: answer,
           website: honeypot,
@@ -176,7 +185,7 @@ export default function BookingWizard({ initialGround }) {
       created = await res.json()
       if (!created.ok) throw new Error(created.error || 'Could not create the booking')
 
-      const { booking, order, razorpay: gateway, paymentMethod, razorpayMeUrl, lockMinutes } = created
+      const { booking, order, razorpay: gateway, paymentMethod, razorpayMeUrl, paymentLinkAutoFilled, lockMinutes } = created
       if (gateway?.configured && order?.id) {
         const payment = await openRazorpayCheckout({
           key: gateway.keyId,
@@ -208,7 +217,9 @@ export default function BookingWizard({ initialGround }) {
           bookingCode: booking.bookingCode,
           phone: phoneDigits,
           amountDueNow: created.quote?.amountDueNow ?? quote.amountDueNow,
+          paymentMode: created.quote?.paymentMode ?? quote.paymentMode,
           razorpayMeUrl,
+          paymentLinkAutoFilled: Boolean(paymentLinkAutoFilled),
           lockMinutes,
         })
       } else {
@@ -350,7 +361,9 @@ export default function BookingWizard({ initialGround }) {
                 bookingCode={pendingPay.bookingCode}
                 phone={pendingPay.phone}
                 amountDueNow={pendingPay.amountDueNow}
+                paymentMode={pendingPay.paymentMode}
                 razorpayMeUrl={pendingPay.razorpayMeUrl}
+                autoFilled={pendingPay.paymentLinkAutoFilled}
                 lockMinutes={pendingPay.lockMinutes}
                 onSubmitted={() => {
                   router.push(`/confirmation?code=${pendingPay.bookingCode}&phone=${pendingPay.phone}`)
@@ -365,6 +378,57 @@ export default function BookingWizard({ initialGround }) {
             </div>
           ) : step === 4 ? (
             <form onSubmit={pay} className="mt-6 space-y-5">
+              {settings.payment?.onlineEnabled && quote?.canChoosePaymentPlan ? (
+                <div className="space-y-2.5">
+                  <p className="eyebrow">{t('book.paymentOption')}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice('advance')}
+                      aria-pressed={paymentChoice === 'advance'}
+                      className={`rounded-2xl border p-4 text-left transition ${
+                        paymentChoice === 'advance'
+                          ? 'border-brand-800 bg-brand-50/75 ring-1 ring-brand-800'
+                          : 'border-line bg-white hover:border-brand-400'
+                      }`}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="text-[14.5px] font-bold text-slate-950">{t('book.payBookingAmount')}</span>
+                        <span className="font-stadium text-[1.45rem] leading-none text-brand-900 tabular">
+                          {money(quote.advanceAmount)}
+                        </span>
+                      </span>
+                      <span className="mt-1.5 block text-[12.5px] leading-snug text-slate-600 tabular">
+                        {t('book.payBookingAmountHint', {
+                          amount: money(quote.advanceAmount),
+                          balance: money(quote.fullAmount - quote.advanceAmount),
+                        })}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice('full')}
+                      aria-pressed={paymentChoice === 'full'}
+                      className={`rounded-2xl border p-4 text-left transition ${
+                        paymentChoice === 'full'
+                          ? 'border-brand-800 bg-brand-50/75 ring-1 ring-brand-800'
+                          : 'border-line bg-white hover:border-brand-400'
+                      }`}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="text-[14.5px] font-bold text-slate-950">{t('book.payFullAmount')}</span>
+                        <span className="font-stadium text-[1.45rem] leading-none text-brand-900 tabular">
+                          {money(quote.fullAmount)}
+                        </span>
+                      </span>
+                      <span className="mt-1.5 block text-[12.5px] leading-snug text-slate-600">
+                        {t('book.payFullAmountHint')}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="rounded-xl border border-line bg-paper p-5">
                 <h2 className="eyebrow">{t('book.summary')}</h2>
                 <dl className="mt-3 space-y-2 text-[14px]">

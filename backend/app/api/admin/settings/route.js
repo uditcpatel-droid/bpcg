@@ -98,13 +98,20 @@ export async function PATCH(request) {
     if (rawRazorpayMe && !razorpayMeUrl) {
       return fail('Payment link must be an HTTPS URL on razorpay.me, rzp.io, or pages.razorpay.com', 422)
     }
+    const rawAdvanceUrl = p.advancePaymentUrl !== undefined ? String(p.advancePaymentUrl).trim() : undefined
+    const advancePaymentUrl = rawAdvanceUrl ? normalizeRazorpayMeUrl(rawAdvanceUrl) : ''
+    if (rawAdvanceUrl && !advancePaymentUrl) {
+      return fail('Advance payment link must be an HTTPS URL on razorpay.me, rzp.io, or pages.razorpay.com', 422)
+    }
     patch.payment = {
       onlineEnabled: p.onlineEnabled !== false,
       allowCashBooking: p.allowCashBooking !== false,
+      allowCustomerChoice: p.allowCustomerChoice !== false,
       mode,
       advanceType,
       advanceValue,
       ...(p.razorpayMeUrl !== undefined ? { razorpayMeUrl } : {}),
+      ...(p.advancePaymentUrl !== undefined ? { advancePaymentUrl } : {}),
     }
   }
 
