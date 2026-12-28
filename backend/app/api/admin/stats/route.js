@@ -91,6 +91,7 @@ export async function GET(request) {
       slot: prettyRange(b.startTime, b.endTime),
       ground: GROUND_LABELS[b.ground] ?? b.ground,
       customer: b.customer?.name,
+      phone: b.customer?.phone,
       status: b.status,
       paymentStatus: b.paymentStatus,
       amount: b.totalAmount,

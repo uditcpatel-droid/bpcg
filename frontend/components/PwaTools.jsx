@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 
 /** Service worker registration + "Add to Home Screen" install prompt. */
 export default function PwaTools() {
+  const pathname = usePathname()
   const [deferred, setDeferred] = useState(null)
   const [dismissed, setDismissed] = useState(false)
 
@@ -27,7 +29,7 @@ export default function PwaTools() {
     return () => window.removeEventListener('beforeinstallprompt', onPrompt)
   }, [])
 
-  if (!deferred || dismissed) return null
+  if (!deferred || dismissed || pathname?.startsWith('/admin')) return null
 
   return (
     <div className="no-print fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-line-strong bg-white p-3.5 shadow-xl md:bottom-6">
