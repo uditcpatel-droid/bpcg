@@ -2,10 +2,16 @@
 
 import { useMemo } from 'react'
 import { useApp, money } from './AppProvider'
-import { prettyRange, prettyTime } from '@/lib/time'
+import { fromMinutes, prettyRange, prettyTime, toMinutes } from '@/lib/time'
 
 function clock(hhmm) {
   return prettyTime(hhmm).replace(':00', '')
+}
+
+function windowSpan(win) {
+  if (!win?.start || !win?.end) return ''
+  const end = win.end === '24:00' ? '12 AM' : clock(win.end)
+  return `${clock(win.start)}–${end}`
 }
 
 function reasonLabel(group, t) {
@@ -15,7 +21,18 @@ function reasonLabel(group, t) {
   return t('book.booked')
 }
 
-export default function SlotList({ availability, loading, selected, onSelect, session, onSession }) {
+export default function SlotList({
+  availability,
+  loading,
+  selected,
+  onSelect,
+  session,
+  onSession,
+  open24 = false,
+  morningWindow,
+  nightWindow,
+  onNextDay,
+}) {
   const { t } = useApp()
   const groups = useMemo(() => {
     const map = new Map()
@@ -57,23 +74,42 @@ export default function SlotList({ availability, loading, selected, onSelect, se
 
   return (
     <div>
-      <h2 className="text-[1.25rem] font-bold tracking-[-0.015em] text-slate-950">{t('book.pickSlot')}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-[1.25rem] font-bold tracking-[-0.015em] text-slate-950">{t('book.pickSlot')}</h2>
+        {open24 ? (
+          <span className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-900">
+            Open 24 Hours
+          </span>
+        ) : null}
+      </div>
       <p className="mt-1 text-[13.5px] leading-relaxed text-slate-500">{t('book.pickHint')}</p>
 
       <div className="mt-5 flex w-full rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-auto">
         {['morning', 'night'].map((key) => {
           const on = session === key
+          const span = windowSpan(key === 'morning' ? morningWindow : nightWindow)
           return (
             <button
               key={key}
               type="button"
               onClick={() => onSession?.(key)}
-              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold leading-none transition sm:flex-none sm:py-2 ${
+              className={`inline-flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-4 py-2 text-[13px] font-semibold leading-none transition sm:flex-none sm:flex-row sm:gap-2 ${
                 on ? 'bg-brand-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {key === 'morning' ? <SunIcon /> : <MoonIcon />}
-              {t(`book.${key}`)}
+              <span className="inline-flex items-center gap-1.5">
+                {key === 'morning' ? <SunIcon /> : <MoonIcon />}
+                {t(`book.${key}`)}
+              </span>
+              {span && open24 ? (
+                <span
+                  className={`text-[10.5px] font-medium tabular ${
+                    on ? 'text-white/80' : 'text-slate-400'
+                  }`}
+                >
+                  {span}
+                </span>
+              ) : null}
             </button>
           )
         })}
@@ -90,10 +126,16 @@ export default function SlotList({ availability, loading, selected, onSelect, se
         const earlyNight = session === 'night' ? groups.filter((g) => g.startTime < '12:00') : []
         const eveningNight = session === 'night' ? groups.filter((g) => g.startTime >= '12:00') : []
         const hasSplitNight = earlyNight.length > 0 && eveningNight.length > 0
+        const earlyRange = hasSplitNight
+          ? `${clock(earlyNight[0].startTime)} – ${clock(fromMinutes(toMinutes(earlyNight[earlyNight.length - 1].startTime) + 60))}`
+          : ''
+        const eveningRange = hasSplitNight
+          ? `${clock(eveningNight[0].startTime)} – ${clock(fromMinutes(toMinutes(eveningNight[eveningNight.length - 1].startTime) + 60))}`
+          : ''
         const sections = hasSplitNight
           ? [
-              { label: 'Late night (12 AM – 6 AM)', items: earlyNight },
-              { label: 'Evening / Night (6 PM – 12 AM)', items: eveningNight },
+              { label: `Late night (${earlyRange})`, items: earlyNight },
+              { label: `Evening / Night (${eveningRange})`, items: eveningNight },
             ]
           : [{ label: null, items: groups }]
 
@@ -181,7 +223,9 @@ export default function SlotList({ availability, loading, selected, onSelect, se
                   </div>
                 ) : (
                   <span className="rounded-full border border-brand-200 bg-white px-3 py-1 text-[12px] font-semibold text-brand-900 tabular">
-                    {selected.hours} {selected.hours > 1 ? t('book.hours') : t('book.hour')} block
+                    {session === 'night'
+                      ? `${selected.hours} ${selected.hours > 1 ? 'hrs' : 'hr'} · ${money(selected.price)}`
+                      : `${selected.hours} ${selected.hours > 1 ? t('book.hours') : t('book.hour')} block`}
                   </span>
                 )}
               </div>
@@ -224,6 +268,20 @@ export default function SlotList({ availability, loading, selected, onSelect, se
                     ? ` · ${dayType === 'weekend' ? 'Weekend (Sat & Sun)' : 'Weekday (Mon–Fri)'} rate`
                     : ''}
                 </p>
+              ) : null}
+              {session === 'night' && hasSplitNight && selected.endTime === '24:00' ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-200/80 bg-white/80 px-3 py-2 text-[12px] text-slate-700">
+                  <span>Ends at midnight (12 AM). Need more hours past midnight?</span>
+                  {onNextDay ? (
+                    <button
+                      type="button"
+                      onClick={onNextDay}
+                      className="font-semibold text-brand-800 underline decoration-brand-400 underline-offset-2 transition hover:text-brand-950"
+                    >
+                      Book 12 AM next day →
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
               {selected.specialApplied ? (
                 <p className="text-[12px] font-semibold text-amber-800">{t('pricing.special')}</p>

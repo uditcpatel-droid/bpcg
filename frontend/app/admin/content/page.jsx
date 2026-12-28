@@ -56,8 +56,8 @@ function Photos({ photos, onChange }) {
 
   return (
     <Panel title="Gallery photos" hint="Customers see these in the home page slider, in the order shown here.">
-      <div className="grid gap-2 md:grid-cols-4">
-        <Field label="Image URL" className="md:col-span-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Image URL" className="sm:col-span-2">
           <input
             value={draft.url}
             placeholder="https://…"
@@ -86,7 +86,7 @@ function Photos({ photos, onChange }) {
         {note ? <span className="text-[12.5px] font-semibold text-slate-600">{note}</span> : null}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {photos.map((photo) => (
           <figure key={photo.id} className="overflow-hidden rounded-2xl border border-slate-200">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -178,14 +178,14 @@ export default function AdminContent() {
           </>
         }
       >
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Business name">
             <input value={content.businessName} onChange={set('businessName')} />
           </Field>
           <Field label="Short name">
             <input value={content.shortName} onChange={set('shortName')} />
           </Field>
-          <Field label="Tagline" className="md:col-span-2">
+          <Field label="Tagline" className="sm:col-span-2">
             <input value={content.tagline} onChange={set('tagline')} />
           </Field>
           <Field label="Phone numbers" hint="comma separated, shown as Call buttons">
@@ -200,23 +200,23 @@ export default function AdminContent() {
           <Field label="Google Maps link">
             <input value={content.mapsUrl} onChange={set('mapsUrl')} />
           </Field>
-          <Field label="Map place name" hint="used for the embedded map" className="md:col-span-2">
+          <Field label="Map place name" hint="used for the embedded map" className="sm:col-span-2">
             <input value={content.mapsEmbedQuery} onChange={set('mapsEmbedQuery')} />
           </Field>
-          <Field label="Announcement banner" hint="leave empty to hide" className="md:col-span-2">
+          <Field label="Announcement banner" hint="leave empty to hide" className="sm:col-span-2">
             <input value={content.announcement} onChange={set('announcement')} placeholder="Rainy season offer: 10% off night slots" />
           </Field>
-          <Field label="Facilities" hint="comma separated" className="md:col-span-2">
+          <Field label="Facilities" hint="comma separated" className="sm:col-span-2">
             <input value={content.facilities} onChange={set('facilities')} />
           </Field>
-          <Field label="Cancellation policy" className="md:col-span-2">
+          <Field label="Cancellation policy" className="sm:col-span-2">
             <textarea rows={4} value={content.cancellationPolicy} onChange={set('cancellationPolicy')} />
           </Field>
         </div>
 
         <div className="mt-4 border-t border-slate-100 pt-4">
           <p className="eyebrow mb-2.5">Grounds</p>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {content.grounds.map((ground, index) => (
               <div key={ground.key} className="rounded-2xl border border-slate-200 p-3">
                 <p className="eyebrow text-brand-800">{ground.key}</p>
@@ -238,9 +238,9 @@ export default function AdminContent() {
 
         <div className="mt-4 border-t border-slate-100 pt-4">
           <p className="eyebrow mb-2.5">Languages on the site</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
             {Object.entries(LANG_LABELS).map(([code, label]) => (
-              <div key={code} className="w-40">
+              <div key={code} className="sm:w-40">
                 <Toggle
                   label={label}
                   checked={languages.includes(code)}

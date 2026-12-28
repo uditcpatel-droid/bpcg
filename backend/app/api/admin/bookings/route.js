@@ -1,6 +1,7 @@
 import { computeQuote } from '@/lib/pricing'
 import {
   createBooking,
+  deleteBooking,
   findBooking,
   getBookingByCode,
   listBookings,
@@ -12,7 +13,7 @@ import { fromMinutes, overlaps, toMinutes, todayIST } from '@/lib/time'
 import { clean, normalizePhone, PHONE_RE, validateBookingInput } from '@/lib/security'
 import { bookingAdminView } from '@/lib/view'
 import { notifyBookingConfirmed } from '@/lib/notify'
-import { fail, limit, ok, readBody, requireAdmin } from '@/lib/http'
+import { fail, limit, ok, readBody, requireAdmin, sameOrigin } from '@/lib/http'
 
 const FILTER_STATUSES = ['pending', 'confirmed', 'cancelled', 'cancel_requested', 'completed', 'failed']
 
@@ -180,4 +181,34 @@ export async function PATCH(request) {
   const updated = await updateBooking(booking.id, patch)
   if (body.notify === true && updated.status === 'confirmed') await notifyBookingConfirmed(updated)
   return ok({ booking: bookingAdminView(updated) })
+}
+
+/** Permanently delete a booking (for test/duplicate/mistake entries) and free any slot lock. */
+export async function DELETE(request) {
+  if (!sameOrigin(request)) return fail('Cross-origin request blocked', 403)
+  const denied = requireAdmin(request)
+  if (denied) return denied
+
+  const id = request.nextUrl.searchParams.get('id')
+  const code = request.nextUrl.searchParams.get('bookingCode')
+  let body = {}
+  if (!id && !code) {
+    try {
+      body = await readBody(request)
+    } catch {
+      body = {}
+    }
+  }
+  const targetId = id || body.id
+  const targetCode = code || body.bookingCode
+  if (!targetId && !targetCode) return fail('Booking id or bookingCode required', 422)
+
+  const booking = targetId
+    ? await findBooking({ id: String(targetId) })
+    : await getBookingByCode(String(targetCode))
+  if (!booking) return fail('Booking not found', 404)
+
+  await releaseLocksForBooking(booking)
+  const removed = await deleteBooking(booking.id)
+  return ok({ deleted: removed.deletedCount > 0, id: booking.id, bookingCode: booking.bookingCode })
 }

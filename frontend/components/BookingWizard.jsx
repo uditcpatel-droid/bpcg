@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useApp, money } from './AppProvider'
 import DateStrip from './DateStrip'
@@ -8,7 +8,7 @@ import SlotList from './SlotList'
 import PricingTable from './PricingTable'
 import RazorpayMeBox from './RazorpayMeBox'
 import { openRazorpayCheckout } from '@/lib/pay'
-import { dayOfWeek } from '@/lib/time'
+import { addDays, dayOfWeek, isFull24Hours } from '@/lib/time'
 import { ArrowLeftIcon, ArrowRightIcon, LockIcon, RefreshIcon } from './Icons'
 
 const STEPS = ['book.step1', 'book.step2', 'book.step3', 'book.step4']
@@ -47,8 +47,9 @@ function Stepper({ step, onJump }) {
 }
 
 export default function BookingWizard({ initialGround }) {
-  const { t, settings, pricing, groundLabel, today } = useApp()
+  const { t, settings, pricing, groundLabel, today, maxDate } = useApp()
   const router = useRouter()
+  const pendingStartRef = useRef(null)
 
   const [step, setStep] = useState(1)
   const [date, setDate] = useState('')
@@ -87,6 +88,14 @@ export default function BookingWizard({ initialGround }) {
         if (cancelled) return
         if (!data.ok) throw new Error(data.error)
         setAvailability(data)
+        if (pendingStartRef.current) {
+          const target = pendingStartRef.current
+          pendingStartRef.current = null
+          const match = (data.slots ?? []).find(
+            (s) => s.session === target.session && s.startTime === target.startTime && s.hours === 1 && s.available,
+          )
+          if (match) setSlot(match)
+        }
       })
       .catch((e) => !cancelled && setError(e.message))
       .finally(() => !cancelled && setSlotsLoading(false))
@@ -307,6 +316,21 @@ export default function BookingWizard({ initialGround }) {
                 loading={slotsLoading}
                 selected={slot}
                 session={session}
+                open24={isFull24Hours(settings.morningWindow, settings.nightWindow)}
+                morningWindow={settings.morningWindow}
+                nightWindow={settings.nightWindow}
+                onNextDay={
+                  date && (!maxDate || addDays(date, 1) <= maxDate)
+                    ? () => {
+                        pendingStartRef.current = { session: 'night', startTime: '00:00' }
+                        setSession('night')
+                        setSlot(null)
+                        setQuote(null)
+                        setDate(addDays(date, 1))
+                        setError('')
+                      }
+                    : undefined
+                }
                 onSession={(key) => {
                   setSession(key)
                   setSlot(null)

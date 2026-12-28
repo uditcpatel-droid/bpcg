@@ -46,7 +46,7 @@ export default function AdminBlocked() {
         title="Block slots"
         hint="Rain, maintenance, tournament or private booking. Blocked ranges disappear from the customer booking flow."
       >
-        <div className="grid gap-2 md:grid-cols-6">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
           <Field label="Date">
             <input type="date" value={form.date} onChange={set('date')} />
           </Field>

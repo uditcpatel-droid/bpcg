@@ -10,7 +10,7 @@ export function Panel({ title, hint, children, actions, className = '' }) {
           <h2 className="text-[15.5px] font-bold tracking-[-0.01em] text-slate-950">{title}</h2>
           {hint ? <p className="mt-0.5 text-[12.5px] text-slate-500">{hint}</p> : null}
         </div>
-        {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div> : null}
       </div>
       {children}
     </section>

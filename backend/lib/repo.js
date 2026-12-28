@@ -206,6 +206,11 @@ export async function updateBooking(id, values) {
   return store.findOne('bookings', { id })
 }
 
+export async function deleteBooking(id) {
+  const store = await getStore()
+  return store.deleteOne('bookings', { id })
+}
+
 export async function upsertCustomer(customer) {
   const store = await getStore()
   if (!customer?.phone) return null

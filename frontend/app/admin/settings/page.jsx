@@ -64,7 +64,7 @@ export default function AdminSettings() {
           </>
         }
       >
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Toggle
             label="Online payment (Razorpay)"
             hint={
@@ -121,7 +121,7 @@ export default function AdminSettings() {
       </Panel>
 
       <Panel title="Owner alerts" hint="Where booking, payment-failure and cancellation alerts are sent. Telegram is free.">
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Owner WhatsApp number" hint="needs WHATSAPP_ACCESS_TOKEN in .env to actually send">
             <input value={owner.whatsappNumber ?? ''} onChange={(e) => setOwner({ ...owner, whatsappNumber: e.target.value })} />
           </Field>
@@ -132,7 +132,7 @@ export default function AdminSettings() {
             <input value={owner.telegramChatId ?? ''} onChange={(e) => setOwner({ ...owner, telegramChatId: e.target.value })} />
           </Field>
         </div>
-        <div className="mt-3 grid gap-2 md:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {(
             [
               ['booking', 'New booking confirmed'],
@@ -211,7 +211,7 @@ export default function AdminSettings() {
       </Panel>
 
       <Panel title="Customer messages & booking rules" hint="Customer WhatsApp/SMS need Twilio or WhatsApp API keys; email works with RESEND_API_KEY.">
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <Toggle
             label="Send customer WhatsApp"
             checked={customerNotify.whatsapp}
@@ -229,7 +229,7 @@ export default function AdminSettings() {
             onChange={(on) => setCustomerNotify({ ...customerNotify, sms: on })}
           />
         </div>
-        <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Slot reminder (hours before)" hint="cron sends it 3 hrs before the slot, 0 disables">
             <input
               type="number"

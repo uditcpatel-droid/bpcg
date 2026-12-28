@@ -257,27 +257,30 @@ export default function AdminShell({ children }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 lg:flex-row lg:gap-7 lg:px-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-5 sm:py-6 lg:flex-row lg:gap-7 lg:px-6">
       <aside className="lg:w-56 lg:shrink-0">
-        <div className="hide-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:pb-0">
+        <nav
+          aria-label="Admin sections"
+          className="hide-scrollbar flex gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 lg:flex lg:flex-col lg:gap-1"
+        >
           {NAV.map((item) => {
             const active = pathname === item.href
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`inline-flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-medium transition-colors sm:min-w-0 sm:shrink sm:px-2.5 lg:gap-2.5 lg:px-3 lg:py-2.5 lg:text-[13.5px] ${
                   active
                     ? 'bg-brand-800 font-semibold text-white shadow-xs'
                     : 'border border-line bg-white text-slate-700 hover:border-brand-300 hover:text-brand-900 lg:border-transparent lg:bg-transparent lg:hover:bg-white'
                 }`}
               >
                 <item.Icon className={`h-4 w-4 shrink-0 ${active ? 'text-lime' : 'text-slate-400'}`} />
-                {item.label}
+                <span className="truncate">{item.label}</span>
               </Link>
             )
           })}
-        </div>
+        </nav>
         <div className="mt-4 hidden rounded-xl border border-line bg-white p-3.5 text-[12px] leading-relaxed text-slate-500 lg:block">
           <p className="font-semibold text-slate-900">{title}</p>
           <p className="mt-1">Changes to pricing and settings take effect immediately on the public site.</p>
@@ -285,16 +288,16 @@ export default function AdminShell({ children }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="mb-5 flex flex-wrap items-center gap-3 border-b border-line pb-4">
-          <h1 className="page-heading">{title}</h1>
-          <div className="ml-auto flex items-center gap-2">
+        <header className="mb-4 flex flex-wrap items-center gap-2.5 border-b border-line pb-3.5 sm:mb-5 sm:gap-3 sm:pb-4">
+          <h1 className="page-heading min-w-0 flex-1">{title}</h1>
+          <div className="flex shrink-0 items-center gap-2">
             <NotificationBell signedIn={state === 'in'} />
             <Link
               href="/"
               className="compact border border-line bg-white text-slate-700 hover:border-brand-400 hover:text-brand-900"
               target="_blank"
             >
-              View site
+              <span className="hidden sm:inline">View site</span>
               <ExternalLinkIcon className="h-3.5 w-3.5" />
             </Link>
             <button

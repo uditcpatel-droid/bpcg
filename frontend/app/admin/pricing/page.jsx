@@ -266,7 +266,7 @@ export default function AdminPricing() {
       </Panel>
 
       <Panel title="Special date pricing" hint="Festivals, tournaments or holidays override the normal rate for one date.">
-        <div className="grid gap-2.5 md:grid-cols-6">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
           <Field label="Date">
             <input type="date" value={special.date} onChange={(e) => setSpecial({ ...special, date: e.target.value })} />
           </Field>
@@ -277,7 +277,7 @@ export default function AdminPricing() {
               <option value="small">Small only</option>
             </select>
           </Field>
-          <Field label="Label" className="md:col-span-2">
+          <Field label="Label" className="sm:col-span-2">
             <input
               value={special.label}
               placeholder="Independence Day"

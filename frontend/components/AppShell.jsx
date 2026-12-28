@@ -56,7 +56,7 @@ function Header({ isAdmin }) {
   const pathname = usePathname()
   const linkCls = (href, exact = false) => {
     const on = exact ? pathname === href : pathname?.startsWith(href)
-    return `px-2.5 py-1.5 text-[13.5px] font-medium transition-colors ${
+    return `whitespace-nowrap px-2.5 py-1.5 text-[13.5px] font-medium transition-colors ${
       on ? 'font-semibold text-brand-900' : 'text-slate-600 hover:text-brand-900'
     }`
   }
@@ -64,8 +64,8 @@ function Header({ isAdmin }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-md">
       {!isAdmin && pathname === '/' ? <TopBanner /> : null}
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2.5 px-4 sm:gap-3 sm:px-6">
+        <Link href="/" className="flex min-w-0 shrink items-center gap-2.5">
           <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#021010] ring-1 ring-brand-950/15">
             <img src="/logo.png" alt="BPCG logo" className="h-full w-full object-contain" />
           </span>
@@ -73,13 +73,13 @@ function Header({ isAdmin }) {
             <span className="block truncate text-[14px] font-bold tracking-[0.02em] text-slate-950">
               {settings.shortName || 'BPCG'}
             </span>
-            <span className="mt-1 hidden truncate text-[9.5px] font-semibold uppercase tracking-[0.11em] text-slate-500 sm:block">
+            <span className="mt-1 hidden truncate text-[9.5px] font-semibold uppercase tracking-[0.11em] text-slate-500 xl:block">
               {settings.businessName || 'Bhadaj Patidar Cricket Ground'}
             </span>
           </span>
         </Link>
 
-        <nav className="mx-auto hidden items-center gap-5 md:flex" aria-label="Primary">
+        <nav className="mx-auto hidden items-center gap-3 lg:flex lg:gap-5" aria-label="Primary">
           <Link href="/#grounds" className={linkCls('/#grounds', true)}>
             Grounds
           </Link>
@@ -95,20 +95,20 @@ function Header({ isAdmin }) {
           </Link>
         </nav>
 
-        <div className="ml-auto hidden items-center gap-2 md:flex">
+        <div className="ml-auto hidden shrink-0 items-center gap-2 sm:flex">
           <LanguageToggle />
           {settings.phones?.[0] ? (
-            <a href={`tel:${settings.phones[0]}`} className="btn btn-outline btn-sm">
+            <a href={`tel:${settings.phones[0]}`} className="btn btn-outline btn-sm whitespace-nowrap">
               <PhoneIcon className="h-3.5 w-3.5" />
               {t('nav.call')}
             </a>
           ) : null}
-          <Link href="/book" className="btn btn-primary btn-sm">
+          <Link href="/book" className="btn btn-primary btn-sm whitespace-nowrap">
             {t('hero.bookNow')}
           </Link>
         </div>
 
-        <div className="ml-auto flex items-center gap-2 md:hidden">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:hidden">
           <LanguageToggle />
         </div>
       </div>
@@ -126,7 +126,7 @@ function BottomNav() {
   ]
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/98 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/98 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       aria-label="Mobile"
     >
       <div className="mx-auto flex max-w-md items-stretch justify-around">
@@ -265,7 +265,7 @@ function ShellBody({ children }) {
   return (
     <div className={`flex min-h-dvh flex-col ${isIndic ? 'lang-indic' : ''}`}>
       <Header isAdmin={isAdmin} />
-      <main className={`flex-1 ${isAdmin ? 'bg-paper' : 'pb-20 md:pb-0'}`}>{children}</main>
+      <main className={`flex-1 ${isAdmin ? 'bg-paper' : 'pb-20 lg:pb-0'}`}>{children}</main>
       {!isAdmin ? <Footer /> : null}
       {!isAdmin ? <BottomNav /> : null}
       {!isAdmin ? <FloatingActions /> : null}

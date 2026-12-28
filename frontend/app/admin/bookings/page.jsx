@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { adminGet, adminSend } from '@/lib/adminClient'
+import { adminFetch, adminGet, adminSend } from '@/lib/adminClient'
 import { isWeekend, todayIST } from '@/lib/time'
 import { EmptyState, Field, Panel, SaveState } from '@/components/AdminBits'
 import StatusBadge from '@/components/StatusBadge'
@@ -29,7 +29,7 @@ const EMPTY_MANUAL = {
   notify: true,
 }
 
-function RowEditor({ booking, onSaved, onClose }) {
+function RowEditor({ booking, onSaved, onDeleted, onClose }) {
   const [draft, setDraft] = useState({
     status: booking.status,
     paymentStatus: booking.paymentStatus,
@@ -41,6 +41,8 @@ function RowEditor({ booking, onSaved, onClose }) {
   })
   const [state, setState] = useState('idle')
   const [error, setError] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   async function save(extra = {}) {
     setState('saving')
@@ -56,8 +58,24 @@ function RowEditor({ booking, onSaved, onClose }) {
     }
   }
 
+  async function remove() {
+    setDeleting(true)
+    setError('')
+    try {
+      await adminFetch(`/api/admin/bookings?id=${encodeURIComponent(booking.id)}`, { method: 'DELETE' })
+      onDeleted?.(booking.id)
+      onClose()
+    } catch (e) {
+      setState('error')
+      setError(e.message)
+      setConfirmDelete(false)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
-    <div className="grid gap-3 border-t border-brand-200 bg-brand-50/60 p-3 md:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 border-t border-brand-200 bg-brand-50/60 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4">
       <Field label="Booking status">
         <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
           {STATUSES.map((s) => (
@@ -82,7 +100,7 @@ function RowEditor({ booking, onSaved, onClose }) {
       <Field label="Amount paid">
         <input type="number" value={draft.amountPaid} onChange={(e) => setDraft({ ...draft, amountPaid: Number(e.target.value) })} />
       </Field>
-      <Field label="Customer name" className="md:col-span-2">
+      <Field label="Customer name" className="sm:col-span-2">
         <input value={draft.customer.name} onChange={(e) => setDraft({ ...draft, customer: { ...draft.customer, name: e.target.value } })} />
       </Field>
       <Field label="Phone">
@@ -95,18 +113,18 @@ function RowEditor({ booking, onSaved, onClose }) {
       <Field label="Email">
         <input value={draft.customer.email} onChange={(e) => setDraft({ ...draft, customer: { ...draft.customer, email: e.target.value } })} />
       </Field>
-      <Field label="Remarks" className="md:col-span-2">
+      <Field label="Remarks" className="sm:col-span-2">
         <input value={draft.remarks} onChange={(e) => setDraft({ ...draft, remarks: e.target.value })} />
       </Field>
-      <Field label="Cancellation reason" className="md:col-span-2">
+      <Field label="Cancellation reason" className="sm:col-span-2">
         <input value={draft.cancelReason} onChange={(e) => setDraft({ ...draft, cancelReason: e.target.value })} />
       </Field>
       {booking.paymentId ? (
-        <p className="text-xs font-bold text-brand-800 md:col-span-4">
+        <p className="text-xs font-bold text-brand-800 sm:col-span-2 lg:col-span-4">
           Payment reference: <span className="font-mono">{booking.paymentId}</span>
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2 md:col-span-4">
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
         <button type="button" className="btn btn-primary btn-sm" onClick={() => save()}>
           Save changes
         </button>
@@ -140,9 +158,39 @@ function RowEditor({ booking, onSaved, onClose }) {
           </button>
         ) : null}
         <SaveState state={state} error={error} />
-        <button type="button" className="compact ml-auto border border-line bg-white text-slate-700 hover:bg-slate-50" onClick={onClose}>
-          Close
-        </button>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          {confirmDelete ? (
+            <>
+              <button
+                type="button"
+                className="compact bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+                disabled={deleting}
+                onClick={remove}
+              >
+                {deleting ? 'Deleting…' : 'Confirm delete'}
+              </button>
+              <button
+                type="button"
+                className="compact border border-line bg-white text-slate-700 hover:bg-slate-50"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="compact border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete booking
+            </button>
+          )}
+          <button type="button" className="compact border border-line bg-white text-slate-700 hover:bg-slate-50" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -320,7 +368,7 @@ function ManualBooking({ onCreated }) {
 
   return (
     <Panel title="Add manual / offline booking" hint="Walk-in, phone call, or a tournament slot you booked yourself.">
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Customer name *">
           <input value={form.name} onChange={set('name')} />
         </Field>
@@ -404,10 +452,10 @@ function ManualBooking({ onCreated }) {
             ))}
           </select>
         </Field>
-        <Field label="Remarks" className="md:col-span-2">
+        <Field label="Remarks" className="sm:col-span-2">
           <input value={form.remarks} onChange={set('remarks')} />
         </Field>
-        <Field label="Notes from customer" className="md:col-span-2">
+        <Field label="Notes from customer" className="sm:col-span-2">
           <input value={form.notes} onChange={set('notes')} />
         </Field>
       </div>
@@ -433,6 +481,8 @@ export default function AdminBookings() {
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState(null)
   const [showManual, setShowManual] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
 
   const load = useCallback(() => {
     const params = new URLSearchParams()
@@ -452,6 +502,21 @@ export default function AdminBookings() {
     return () => clearTimeout(id)
   }, [load])
 
+  async function deleteRow(id) {
+    setDeletingId(id)
+    setError('')
+    try {
+      await adminFetch(`/api/admin/bookings?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      setRows((prev) => prev.filter((row) => row.id !== id))
+      if (openId === id) setOpenId(null)
+      setConfirmDeleteId(null)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   const setFilter = (key) => (event) => setFilters({ ...filters, [key]: event.target.value })
 
   return (
@@ -470,7 +535,7 @@ export default function AdminBookings() {
           </>
         }
       >
-        <div className="grid gap-2 md:grid-cols-6">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
           <Field label="From">
             <input type="date" value={filters.from} onChange={setFilter('from')} />
           </Field>
@@ -528,9 +593,15 @@ export default function AdminBookings() {
           <EmptyState>No bookings match these filters.</EmptyState>
         ) : (
           <>
-            <div className="divide-y divide-line md:hidden">
-              {rows.map((row) => (
-                <div key={row.id} className="space-y-2.5 p-4">
+            <div className="grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:gap-3 md:divide-y-0 md:p-3 lg:hidden">
+              {rows.map((row) => {
+                const isConfirming = confirmDeleteId === row.id
+                const isDeleting = deletingId === row.id
+                return (
+                <div
+                  key={row.id}
+                  className="space-y-2.5 p-4 md:rounded-xl md:border md:border-line md:bg-white"
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-mono text-[13px] font-bold text-brand-900">{row.bookingCode}</p>
@@ -538,7 +609,7 @@ export default function AdminBookings() {
                         {row.dateLabel} · {row.groundLabel}
                       </p>
                     </div>
-                    <div className="flex flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-1">
                       <StatusBadge status={row.status} />
                       <StatusBadge status={row.paymentStatus} />
                     </div>
@@ -572,24 +643,55 @@ export default function AdminBookings() {
                     </div>
                   </div>
                   {row.paymentId ? (
-                    <p className="font-mono text-[11px] text-slate-500">Ref: {row.paymentId}</p>
+                    <p className="break-all font-mono text-[11px] text-slate-500">Ref: {row.paymentId}</p>
                   ) : null}
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm w-full"
-                    onClick={() => setOpenId(openId === row.id ? null : row.id)}
-                  >
-                    {openId === row.id ? 'Hide editor' : 'Edit booking'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm flex-1"
+                      onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                    >
+                      {openId === row.id ? 'Hide editor' : 'Edit booking'}
+                    </button>
+                    {isConfirming ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+                          disabled={isDeleting}
+                          onClick={() => deleteRow(row.id)}
+                        >
+                          {isDeleting ? 'Deleting…' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-sm border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        onClick={() => setConfirmDeleteId(row.id)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
 
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[860px] border-collapse text-left text-[13.5px]">
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[880px] border-collapse text-left text-[13.5px]">
                 <thead>
                   <tr className="border-b border-line bg-paper text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
-                    {['Booking', 'Slot', 'Ground', 'Customer', 'Total', 'Paid', 'Balance', 'Status', ''].map((head) => (
+                    {['Booking', 'Slot', 'Ground', 'Customer', 'Total', 'Paid', 'Balance', 'Status', 'Actions'].map((head) => (
                       <th key={head} className="px-3.5 py-3">
                         {head}
                       </th>
@@ -597,7 +699,10 @@ export default function AdminBookings() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {rows.map((row) => (
+                  {rows.map((row) => {
+                    const isConfirming = confirmDeleteId === row.id
+                    const isDeleting = deletingId === row.id
+                    return (
                     <tr key={row.id} className="align-top transition-colors hover:bg-slate-50/70">
                       <td className="px-3.5 py-3">
                         <p className="font-mono text-[13px] font-bold text-brand-900">{row.bookingCode}</p>
@@ -632,16 +737,47 @@ export default function AdminBookings() {
                         </div>
                       </td>
                       <td className="px-3.5 py-3">
-                        <button
-                          type="button"
-                          className="compact border border-line bg-slate-100 text-slate-800 hover:bg-slate-200"
-                          onClick={() => setOpenId(openId === row.id ? null : row.id)}
-                        >
-                          {openId === row.id ? 'Hide' : 'Edit'}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="compact border border-line bg-slate-100 text-slate-800 hover:bg-slate-200"
+                            onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                          >
+                            {openId === row.id ? 'Hide' : 'Edit'}
+                          </button>
+                          {isConfirming ? (
+                            <>
+                              <button
+                                type="button"
+                                className="compact bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+                                disabled={isDeleting}
+                                onClick={() => deleteRow(row.id)}
+                              >
+                                {isDeleting ? '…' : 'Confirm'}
+                              </button>
+                              <button
+                                type="button"
+                                className="compact border border-line bg-white text-slate-600 hover:bg-slate-50"
+                                disabled={isDeleting}
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="compact border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              onClick={() => setConfirmDeleteId(row.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -652,7 +788,12 @@ export default function AdminBookings() {
       {rows.map((row) =>
         openId === row.id ? (
           <Panel key={row.id} title={`Edit ${row.bookingCode}`} hint={`${row.dateLabel} · ${row.slotLabel}`}>
-            <RowEditor booking={row} onSaved={load} onClose={() => setOpenId(null)} />
+            <RowEditor
+              booking={row}
+              onSaved={load}
+              onDeleted={(id) => setRows((prev) => prev.filter((item) => item.id !== id))}
+              onClose={() => setOpenId(null)}
+            />
           </Panel>
         ) : null,
       )}

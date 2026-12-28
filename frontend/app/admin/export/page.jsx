@@ -34,7 +34,7 @@ export default function AdminExport() {
   return (
     <div className="space-y-4">
       <Panel title="Download Excel (.xlsx)" hint="One file with a Bookings sheet and a Monthly revenue sheet.">
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="From">
             <input type="date" value={filters.from} onChange={set('from')} />
           </Field>
